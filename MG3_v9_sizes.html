@@ -245,6 +245,12 @@ button:disabled{ background:#5d6d7e; cursor:default; }
         </div>
 
         <div class="control-group">
+            <label>Свои картинки для пар (применяются на новой раскладке)</label>
+            <input type="file" id="tileImagesInput" accept="image/*" multiple>
+            <button class="blue" onclick="clearTileImages()">Сбросить свои картинки</button>
+        </div>
+
+        <div class="control-group">
             <label>Цвет костей</label>
             <select id="tileColor" onchange="applyTileColor(); saveSettings();">
                 <option value="ivory">Слоновая кость (классика)</option>
@@ -342,6 +348,7 @@ button:disabled{ background:#5d6d7e; cursor:default; }
     const sizeSelect = document.getElementById('sizeSelect');
     const shapeSelect = document.getElementById('shapeSelect');
     const tileColorSelect = document.getElementById('tileColor');
+    const tileImagesInput = document.getElementById('tileImagesInput');
     const modalOverlay = document.getElementById('modal-overlay');
     const modalTitle = document.getElementById('modal-title');
     const modalText = document.getElementById('modal-text');
@@ -352,6 +359,7 @@ button:disabled{ background:#5d6d7e; cursor:default; }
     const COVER_TOL = 10;
 
     let tiles = [], currentSeed = '', selectedTile = null;
+    let customTileImages = [];
     let curScale = 1, panX = 0, panY = 0;
     let dragStart = null, startPan = {x:0,y:0}, panning = false, justPanned = false;
 
@@ -504,6 +512,87 @@ button:disabled{ background:#5d6d7e; cursor:default; }
         }
     }
 
+    function getSymbolCount() {
+        return customTileImages.length > 0
+            ? customTileImages.length
+            : TILE_PRESETS[presetSelect.value].symbols.length;
+    }
+
+    // Лицевая сторона кости определяется только номером символа,
+    // поэтому пара всегда выглядит одинаково: своя картинка или символ пресета.
+    function setTileFace(face, symIndex) {
+        const img = customTileImages[symIndex];
+        if (img) {
+            face.textContent = '';
+            face.style.color = '';
+            face.style.backgroundImage = 'url(' + img + ')';
+            face.style.backgroundSize = 'cover';
+            face.style.backgroundPosition = 'center';
+            return;
+        }
+        face.style.backgroundImage = '';
+        const preset = TILE_PRESETS[presetSelect.value];
+        face.textContent = preset.symbols[symIndex];
+        face.style.color = preset.colors[symIndex] || '';
+    }
+
+    function readAndScaleImage(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+                const img = new Image();
+                img.onload = () => {
+                    const scale = Math.min(1, 128 / Math.max(img.width, img.height));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(img.width * scale));
+                    canvas.height = Math.max(1, Math.round(img.height * scale));
+                    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                    resolve(canvas.toDataURL('image/png'));
+                };
+                img.onerror = reject;
+                img.src = reader.result;
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        });
+    }
+
+    function saveCustomImages() {
+        try {
+            if (customTileImages.length > 0)
+                localStorage.setItem('mj_custom_images', JSON.stringify(customTileImages));
+            else
+                localStorage.removeItem('mj_custom_images');
+        } catch (e) {}
+    }
+
+    function loadCustomImages() {
+        try {
+            const arr = JSON.parse(localStorage.getItem('mj_custom_images') || '[]');
+            customTileImages = Array.isArray(arr) ? arr.filter(x => typeof x === 'string') : [];
+        } catch (e) {
+            customTileImages = [];
+        }
+    }
+
+    tileImagesInput.addEventListener('change', async () => {
+        if (tileImagesInput.files.length === 0) return;
+        const images = [];
+        for (const file of tileImagesInput.files) images.push(await readAndScaleImage(file));
+        customTileImages = images;
+        saveCustomImages();
+        initGame();
+        saveSettings();
+    });
+
+    function clearTileImages() {
+        customTileImages = [];
+        saveCustomImages();
+        tileImagesInput.value = '';
+        initGame();
+        saveSettings();
+    }
+
     function updateSeedBar() {
         const el = document.getElementById('seed-bar');
         if (!el) return;
@@ -515,7 +604,8 @@ button:disabled{ background:#5d6d7e; cursor:default; }
             '  ·  ' + layoutName +
             '  ·  ' + sizeName +
             '  ·  ' + presetName +
-            '  ·  костяшек: ' + tiles.length;
+            '  ·  костяшек: ' + tiles.length +
+            (customTileImages.length > 0 ? '  ·  своих картинок: ' + customTileImages.length : '');
     }
 
     function updateHudPosition() {
@@ -804,7 +894,7 @@ button:disabled{ background:#5d6d7e; cursor:default; }
             let bIdx;
             do { bIdx = Math.floor(random() * freeList.length); } while (bIdx === aIdx);
             const b = freeList[bIdx];
-            const s = Math.floor(random() * preset.symbols.length);
+            const s = Math.floor(random() * getSymbolCount());
             symbols[a] = s;
             symbols[b] = s;
             present[a] = false;
@@ -830,9 +920,7 @@ button:disabled{ background:#5d6d7e; cursor:default; }
     function makeTile(pos, symIndex) {
         const face = document.createElement('div');
         face.className = 'tile';
-        const preset = TILE_PRESETS[presetSelect.value];
-        face.textContent = preset.symbols[symIndex];
-        if (preset.colors[symIndex]) face.style.color = preset.colors[symIndex];
+        setTileFace(face, symIndex);
         face.style.width = TILE_W + 'px'; face.style.height = TILE_H + 'px';
         face.style.fontSize = '24px';
         face.style.left = (pos.x - pos.z * STACK_DX) + 'px';
@@ -1013,7 +1101,7 @@ button:disabled{ background:#5d6d7e; cursor:default; }
         if (!gameSymbols) {
             gameSymbols = [];
             for (let i = 0; i < layout.length / 2; i++) {
-                const s = Math.floor(random() * preset.symbols.length);
+                const s = Math.floor(random() * getSymbolCount());
                 gameSymbols.push(s, s);
             }
             for (let i = gameSymbols.length - 1; i > 0; i--) {
@@ -1046,9 +1134,7 @@ button:disabled{ background:#5d6d7e; cursor:default; }
         tiles.forEach((t, i) => {
             const s = syms[i];
             t.dataset.symbolIndex = s;
-            const preset = TILE_PRESETS[presetSelect.value];
-            t.textContent = preset.symbols[s];
-            t.style.color = preset.colors[s] || '';
+            setTileFace(t, s);
         });
     }
 
@@ -1167,6 +1253,7 @@ button:disabled{ background:#5d6d7e; cursor:default; }
     }, 1000);
     window.addEventListener('beforeunload', saveProgress);
 
+    loadCustomImages();
     restoreSettings();
     analyzeDevice();
     updateLayout();
