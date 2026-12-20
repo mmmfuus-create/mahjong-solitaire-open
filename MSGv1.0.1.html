@@ -258,6 +258,7 @@ border-top:1px solid rgba(255,255,255,.06);
 <button class="blue" id="undoBtn" onclick="undoMove()">Undo move (Ctrl+Z)</button>
 <button class="blue" id="shuffleBtn" onclick="manualShuffle()">Shuffle (3)</button>
 <button class="blue" onclick="applySeed()">Apply seed</button>
+<button class="blue" onclick="randomGame()">Random</button>
 <button class="blue" onclick="reloadGame()">Reload game (Ctrl+R)</button>
 <div id="sys-info">
 <strong>System info:</strong><br>
@@ -441,6 +442,7 @@ seedInput.value = '';
 initGame();
 }
 function applySeed() { initGame(); saveSettings(); }
+function randomGame() { seedInput.value = ''; initGame(); saveSettings(); }
 function reloadGame() { location.reload(); }
 seedInput.addEventListener('keydown', e => {
 if (e.key === 'Enter') { e.preventDefault(); applySeed(); }
@@ -1022,7 +1024,7 @@ function initGame() {
 board.innerHTML = ''; tiles = []; selectedTile = null; grid = new Map();
 history = []; moves = 0; shufflesUsed = 0; elapsed = 0; won = false;
 let seed = seedInput.value.trim();
-if (seed === '') { seed = String(Math.floor(Math.random() * 1000000)); seedInput.value = seed; }
+if (seed === '') seed = String(Math.floor(Math.random() * 1000000));
 currentSeed = seed;
 let hash = 0;
 for (let i = 0; i < seed.length; i++) hash = seed.charCodeAt(i) + ((hash << 5) - hash);
