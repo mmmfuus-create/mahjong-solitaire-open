@@ -340,6 +340,8 @@ let curScale = 1, panX = 0, panY = 0;
 let viewX = 0, viewY = 0, viewW = 800, viewH = 500;
 let dragStart = null, startPan = {x:0,y:0}, panning = false, justPanned = false;
 let history = [], moves = 0, shufflesUsed = 0, elapsed = 0, won = false;
+let initialTiles = 0;
+let masterDirHandle = null;
 let grid = new Map();
 for (let key in TILE_PRESETS) {
 let option = document.createElement('option');
@@ -985,6 +987,7 @@ board.innerHTML = ''; tiles = []; selectedTile = null;
 for (const t of p.tiles) makeTile(t, t.s);
 history = Array.isArray(p.history) ? p.history : [];
 moves = p.moves || 0;
+initialTiles = tiles.length + moves * 2;
 shufflesUsed = p.shufflesUsed || 0;
 elapsed = p.elapsed || 0;
 won = false;
@@ -1051,6 +1054,7 @@ const j = Math.floor(random() * (i + 1));
 }
 }
 layout.forEach((pos, index) => makeTile(pos, gameSymbols[index]));
+initialTiles = tiles.length;
 afterChange();
 applyShape();
 applyTileColor();
@@ -1130,7 +1134,7 @@ const ok = await showModal('No moves left', 'Shuffles are exhausted and no free 
 if (ok) { seedInput.value = ''; initGame(); }
 }
 }
-function saveRecord() {
+async function saveRecord() {
 const device = document.getElementById('sys-type').textContent;
 const resolution = window.innerWidth + 'x' + window.innerHeight;
 const m = Math.floor(elapsed / 60), s = elapsed % 60;
@@ -1139,16 +1143,44 @@ const lines = [
 'Device: ' + device,
 'Resolution: ' + resolution,
 'Time: ' + m + ':' + String(s).padStart(2, '0'),
-'Tiles: ' + (moves * 2),
+'Tiles: ' + initialTiles,
 'Seed: ' + (currentSeed || '—'),
 'Field size: ' + (SIZE_PRESETS[sizeSelect.value] || SIZE_PRESETS.standard).name,
 'Generation: ' + (LEVEL_NAMES[layoutSelect.value] || 'Random')
 ];
-const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+const text = lines.join('\n');
+const fileName = 'MSG-record-' + String(currentSeed || 'seed').replace(/[^A-Za-z0-9_-]/g, '_') + '.txt';
+// File System Access API: записываем в существующую папку "records" внутри выбранной папки игры.
+if (window.showDirectoryPicker) {
+try {
+if (!masterDirHandle) masterDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+let recordsDir;
+try {
+recordsDir = await masterDirHandle.getDirectoryHandle('records', { create: false });
+} catch (e) {
+await showModal('Records folder not found', 'Create a folder named "records" inside the selected game folder, then save the record again.', [
+{ label: 'OK', value: true, blue: true }
+]);
+return;
+}
+const fileHandle = await recordsDir.getFileHandle(fileName, { create: true });
+const writable = await fileHandle.createWritable();
+await writable.write(text);
+await writable.close();
+await showModal('Record saved', 'File ' + fileName + ' saved to the "records" folder.', [
+{ label: 'OK', value: true, blue: true }
+]);
+return;
+} catch (e) {
+if (e && e.name === 'AbortError') return;
+}
+}
+// Запасной вариант: обычное скачивание (работает и на телефоне).
+const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
 const url = URL.createObjectURL(blob);
 const a = document.createElement('a');
 a.href = url;
-a.download = 'MSG-record-' + String(currentSeed || 'seed').replace(/[^A-Za-z0-9_-]/g, '_') + '.txt';
+a.download = fileName;
 document.body.appendChild(a);
 a.click();
 a.remove();
@@ -1164,7 +1196,7 @@ action = await showModal('You win!', 'All pairs cleared in ' + moves + ' moves. 
 { label: 'Save record', value: 'save', blue: true },
 { label: 'New game', value: 'new' }
 ]);
-if (action === 'save') saveRecord();
+if (action === 'save') await saveRecord();
 } while (action === 'save');
 seedInput.value = '';
 initGame();
