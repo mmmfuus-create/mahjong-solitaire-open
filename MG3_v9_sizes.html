@@ -333,6 +333,7 @@ button:disabled{ background:#5d6d7e; cursor:default; }
     const SHUFFLE_LIMIT = 3;
     const SAVE_KEY = 'mj_progress_v2';
     const STACK_DX = 6, STACK_DY = 8;
+    const AUTO_ZOOM_MAX = 3, CONTENT_PAD = 10;
     const EMPTY_CELLS = [];
 
     const board = document.getElementById('board');
@@ -361,6 +362,7 @@ button:disabled{ background:#5d6d7e; cursor:default; }
     let tiles = [], currentSeed = '', selectedTile = null;
     let customTileImages = [];
     let curScale = 1, panX = 0, panY = 0;
+    let viewX = 0, viewY = 0, viewW = 800, viewH = 500;
     let dragStart = null, startPan = {x:0,y:0}, panning = false, justPanned = false;
 
     let history = [], moves = 0, shufflesUsed = 0, elapsed = 0, won = false;
@@ -620,21 +622,60 @@ button:disabled{ background:#5d6d7e; cursor:default; }
         }
     }
 
+    // Границы оставшихся костяшек в координатах поля (с учётом сдвига стопок).
+    function getContentBounds() {
+        if (tiles.length === 0) return null;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const t of tiles) {
+            const x = +t.dataset.x - (+t.dataset.z) * STACK_DX;
+            const y = +t.dataset.y - (+t.dataset.z) * STACK_DY;
+            minX = Math.min(minX, x); minY = Math.min(minY, y);
+            maxX = Math.max(maxX, x + TILE_W); maxY = Math.max(maxY, y + TILE_H);
+        }
+        return {
+            x: minX - CONTENT_PAD, y: minY - CONTENT_PAD,
+            w: maxX - minX + CONTENT_PAD * 2, h: maxY - minY + CONTENT_PAD * 2
+        };
+    }
+
+    // Фоновое поле подгоняется под крайние кости, а не занимает всё исходное место.
+    function applyBoardPanel(bounds) {
+        if (bounds) {
+            board.style.left = bounds.x + 'px';
+            board.style.top = bounds.y + 'px';
+            board.style.right = 'auto';
+            board.style.bottom = 'auto';
+            board.style.width = bounds.w + 'px';
+            board.style.height = bounds.h + 'px';
+        } else {
+            board.style.cssText = '';
+        }
+    }
+
     function updateLayout() {
         applyMenuPlacement();
         updateHudPosition();
         const mode = scaleMode.value;
         const aw = gameArea.clientWidth, ah = gameArea.clientHeight;
+        const pos = menuPosition.value, mobile = window.innerWidth < 768;
+        const offsetTop = (pos === 'top' && !mobile) ? menuPanel.offsetHeight : 0;
+        const availH = ah - offsetTop;
+        const bounds = getContentBounds();
+        viewX = bounds ? bounds.x : 0;
+        viewY = bounds ? bounds.y : 0;
+        viewW = bounds ? bounds.w : BOARD_W;
+        viewH = bounds ? bounds.h : BOARD_H;
         let scale;
         if (mode === 'fit') {
-            scale = Math.min(aw / BOARD_W, ah / BOARD_H);
+            scale = Math.min(aw / viewW, availH / viewH, AUTO_ZOOM_MAX);
         } else if (mode === 'center') {
             scale = 1;
-            if (BOARD_W > aw || BOARD_H > ah) scale = Math.min(aw / BOARD_W, ah / BOARD_H);
+            if (viewW > aw || viewH > availH) scale = Math.min(aw / viewW, availH / viewH);
         } else {
             scale = parseFloat(mode);
         }
         curScale = scale;
+        applyBoardPanel(bounds);
         applyTransform();
     }
 
@@ -642,7 +683,7 @@ button:disabled{ background:#5d6d7e; cursor:default; }
         const aw = gameArea.clientWidth, ah = gameArea.clientHeight;
         const pos = menuPosition.value, mobile = window.innerWidth < 768;
         const offsetTop = (pos === 'top' && !mobile) ? menuPanel.offsetHeight : 0;
-        const w = BOARD_W * curScale, h = BOARD_H * curScale;
+        const w = viewW * curScale, h = viewH * curScale;
         const availH = ah - offsetTop;
         const baseX = (aw - w) / 2;
         const baseY = offsetTop + (availH - h) / 2;
@@ -656,7 +697,7 @@ button:disabled{ background:#5d6d7e; cursor:default; }
 
         panX = Math.min(maxX, Math.max(minX, panX));
         panY = Math.min(maxY, Math.max(minY, panY));
-        boardContainer.style.transform = 'translate(' + (baseX + panX).toFixed(1) + 'px, ' + (baseY + panY).toFixed(1) + 'px) scale(' + curScale + ')';
+        boardContainer.style.transform = 'translate(' + (baseX + panX).toFixed(1) + 'px, ' + (baseY + panY).toFixed(1) + 'px) scale(' + curScale + ') translate(' + (-viewX) + 'px, ' + (-viewY) + 'px)';
     }
 
     gameArea.addEventListener('pointerdown', e => {
@@ -1069,6 +1110,7 @@ button:disabled{ background:#5d6d7e; cursor:default; }
         rebuildGrid();
         updateBlockedStates();
         updateHud();
+        updateLayout();
         saveProgress();
     }
 
