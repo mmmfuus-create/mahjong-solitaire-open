@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Маджонг Солитер PRO</title>
+<title>MSG (MahjongSolitaireGame) v1.0.0</title>
 <link rel="icon" type="image/png" sizes="64x64" href="icon-64.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <style>
@@ -173,12 +173,12 @@ border-top:1px solid rgba(255,255,255,.06);
 <body>
 <div id="app-container">
 <div id="menu-panel" class="left">
-<h1>Маджонг PRO</h1>
+<h1>MSG (MahjongSolitaireGame) v1.0.0</h1>
 <div class="control-group">
-<label>Масштаб и Положение</label>
+<label>Scale & Position</label>
 <select id="scaleMode" onchange="updateLayout(); saveSettings();">
-<option value="fit">Границы (Вписать в экран)</option>
-<option value="center">Центрирование (По размеру)</option>
+<option value="fit">Fit to screen</option>
+<option value="center">Center (actual size)</option>
 <option value="0.5">50%</option>
 <option value="0.75">75%</option>
 <option value="1.0">100%</option>
@@ -189,81 +189,81 @@ border-top:1px solid rgba(255,255,255,.06);
 </select>
 </div>
 <div class="control-group">
-<label>Положение меню (Сплит)</label>
+<label>Menu position</label>
 <select id="menuPosition" onchange="updateLayout(); saveSettings();">
-<option value="left">Меню слева</option>
-<option value="right">Меню справа</option>
-<option value="top">Меню сверху (оверлей)</option>
+<option value="left">Menu left</option>
+<option value="right">Menu right</option>
+<option value="top">Menu top (overlay)</option>
 </select>
 </div>
 <div class="control-group">
-<label>Уровень (раскладка)</label>
+<label>Layout</label>
 <select id="layoutSelect" onchange="initGame(); saveSettings();">
-<option value="pyramid">Пирамида</option>
-<option value="city">Город</option>
-<option value="random">Случайная</option>
+<option value="pyramid">Pyramid</option>
+<option value="city">City</option>
+<option value="random">Random</option>
 </select>
 </div>
 <div class="control-group">
-<label>Размер поля (пределы в костях)</label>
+<label>Board size (tiles)</label>
 <select id="sizeSelect" onchange="initGame(); saveSettings();">
-<option value="compact">Компакт (3×3)</option>
-<option value="small">Небольшой (5×5)</option>
-<option value="standard">Стандарт (10×10)</option>
-<option value="big">Большой (20×20)</option>
-<option value="huge">Огромный (30×30)</option>
-<option value="giant">Гигантский (40×40)</option>
-<option value="maximum">Максимум (50×50)</option>
+<option value="compact">Compact (3×3)</option>
+<option value="small">Small (5×5)</option>
+<option value="standard">Standard (10×10)</option>
+<option value="big">Big (20×20)</option>
+<option value="huge">Huge (30×30)</option>
+<option value="giant">Giant (40×40)</option>
+<option value="maximum">Maximum (50×50)</option>
 </select>
 </div>
 <div class="control-group">
-<label>Сид генерации</label>
-<input type="text" id="seedInput" placeholder="Пусто — случайный">
+<label>Generation seed</label>
+<input type="text" id="seedInput" placeholder="Empty — random">
 </div>
 <div class="control-group">
-<label>Стиль костяшек</label>
+<label>Tile style</label>
 <select id="presetSelect" onchange="initGame(); saveSettings();"></select>
 </div>
 <div class="control-group">
-<label>Свои картинки для пар (применяются на новой раскладке)</label>
+<label>Custom pair images (new layout)</label>
 <input type="file" id="tileImagesInput" accept="image/*" multiple>
-<button class="blue" onclick="clearTileImages()">Сбросить свои картинки</button>
+<button class="blue" onclick="clearTileImages()">Reset custom images</button>
 </div>
 <div class="control-group">
-<label>Качество своих картинок</label>
+<label>Image quality</label>
 <select id="tileImageQuality" onchange="changeImageQuality()">
-<option value="128">128 px — производительность</option>
-<option value="512" selected>512 px — стандарт</option>
-<option value="1024">1024 px — детализация</option>
+<option value="128">128 px — performance</option>
+<option value="512" selected>512 px — standard</option>
+<option value="1024">1024 px — detail</option>
 </select>
 </div>
 <div class="control-group">
-<label>Цвет костей</label>
+<label>Tile color</label>
 <select id="tileColor" onchange="applyTileColor(); saveSettings();">
-<option value="ivory">Слоновая кость (классика)</option>
-<option value="metal">Светло-серый (металл)</option>
-<option value="asphalt">Мокрый асфальт (тёмный)</option>
-<option value="bamboo">Зелёный (бамбук)</option>
+<option value="ivory">Ivory (classic)</option>
+<option value="metal">Light gray (metal)</option>
+<option value="asphalt">Wet asphalt (dark)</option>
+<option value="bamboo">Green (bamboo)</option>
 </select>
 </div>
 <div class="control-group">
-<label>Форма костей</label>
+<label>Tile shape</label>
 <select id="shapeSelect" onchange="applyShape(); saveSettings();">
-<option value="standard">Стандарт (прямоугольник)</option>
-<option value="circle">Круглые</option>
-<option value="triangle">Треугольные</option>
+<option value="standard">Standard (rectangle)</option>
+<option value="circle">Circle</option>
+<option value="triangle">Triangle</option>
 </select>
 </div>
-<button onclick="newGame()">Новая раскладка</button>
-<button class="blue" id="undoBtn" onclick="undoMove()">Отменить ход (Ctrl+Z)</button>
-<button class="blue" id="shuffleBtn" onclick="manualShuffle()">Перемешать (3)</button>
-<button class="blue" onclick="applySeed()">Применить сид</button>
-<button class="blue" onclick="reloadGame()">Перезагрузить игру (Ctrl+R)</button>
+<button onclick="newGame()">New layout</button>
+<button class="blue" id="undoBtn" onclick="undoMove()">Undo move (Ctrl+Z)</button>
+<button class="blue" id="shuffleBtn" onclick="manualShuffle()">Shuffle (3)</button>
+<button class="blue" onclick="applySeed()">Apply seed</button>
+<button class="blue" onclick="reloadGame()">Reload game (Ctrl+R)</button>
 <div id="sys-info">
-<strong>Анализ системы:</strong><br>
-Разрешение: <span id="sys-res"></span><br>
+<strong>System info:</strong><br>
+Resolution: <span id="sys-res"></span><br>
 DPI (Pixel Ratio): <span id="sys-dpi"></span><br>
-Тип: <span id="sys-type"></span>
+Type: <span id="sys-type"></span>
 </div>
 </div>
 <div id="game-area">
@@ -271,12 +271,12 @@ DPI (Pixel Ratio): <span id="sys-dpi"></span><br>
 <div id="board"></div>
 </div>
 <div id="hud">
-Время: <span id="hud-time">0:00</span> &nbsp;·&nbsp;
-Ходы: <span id="hud-moves">0</span> &nbsp;·&nbsp;
-Пары: <span id="hud-pairs">0</span> &nbsp;·&nbsp;
-Перемешиваний: <span id="hud-shuffles">3</span>
+Time: <span id="hud-time">0:00</span> &nbsp;·&nbsp;
+Moves: <span id="hud-moves">0</span> &nbsp;·&nbsp;
+Pairs: <span id="hud-pairs">0</span> &nbsp;·&nbsp;
+Shuffles: <span id="hud-shuffles">3</span>
 </div>
-<div id="seed-bar">Сид: —</div>
+<div id="seed-bar">Seed: —</div>
 </div>
 </div>
 <div id="menu-backdrop" onclick="toggleMenu()"></div>
@@ -290,19 +290,19 @@ DPI (Pixel Ratio): <span id="sys-dpi"></span><br>
 </div>
 <script>
 const TILE_PRESETS = {
-classic: { name: "Классика (Маджонг)", symbols: ['🀇','🀈','🀉','🀊','🀋','🀌','🀍','🀎','🀏','🀙','🀚','🀛','🀜','🀝','🀞','🀟','🀠','🀡','🐉','🐦','🌸','💰','🔥','🌊'], colors: {} },
-neon: { name: "Неон / Sci-Fi", symbols: ['⚡','💠','🔷','🛸','🤖','👾','🎮','🕹️','💾','🖥️','🔌','🛰️','🔭','⚛️','🧬','🚀','💻','📡'], colors: { 0:"#00ffff",1:"#ff00ff",2:"#00ff00",3:"#ffff00",4:"#ff0000",5:"#0000ff",12:"#00ffff",15:"#ff00ff" } },
-minimal: { name: "Минимализм", symbols: ['●','○','■','□','▲','△','▼','▽','◆','◇','★','☆','⬤','◯','⬛','⬜','🔺','🔻'], colors: { 0:"#333",2:"#333",4:"#333",6:"#333",8:"#333" } }
+classic: { name: "Classic (Mahjong)", symbols: ['🀇','🀈','🀉','🀊','🀋','🀌','🀍','🀎','🀏','🀙','🀚','🀛','🀜','🀝','🀞','🀟','🀠','🀡','🐉','🐦','🌸','💰','🔥','🌊'], colors: {} },
+neon: { name: "Neon / Sci-Fi", symbols: ['⚡','💠','🔷','🛸','🤖','👾','🎮','🕹️','💾','🖥️','🔌','🛰️','🔭','⚛️','🧬','🚀','💻','📡'], colors: { 0:"#00ffff",1:"#ff00ff",2:"#00ff00",3:"#ffff00",4:"#ff0000",5:"#0000ff",12:"#00ffff",15:"#ff00ff" } },
+minimal: { name: "Minimal", symbols: ['●','○','■','□','▲','△','▼','▽','◆','◇','★','☆','⬤','◯','⬛','⬜','🔺','🔻'], colors: { 0:"#333",2:"#333",4:"#333",6:"#333",8:"#333" } }
 };
-const LEVEL_NAMES = { pyramid:'Пирамида', snake:'Змея', city:'Город', random:'Случайная' };
+const LEVEL_NAMES = { pyramid:'Pyramid', snake:'Snake', city:'City', random:'Random' };
 const SIZE_PRESETS = {
-compact:  { name: 'Компакт (3×3)', nx: 3, ny: 3 },
-small:    { name: 'Небольшой (5×5)', nx: 5, ny: 5 },
-standard: { name: 'Стандарт (10×10)', nx: 10, ny: 10 },
-big:      { name: 'Большой (20×20)', nx: 20, ny: 20 },
-huge:     { name: 'Огромный (30×30)', nx: 30, ny: 30 },
-giant:    { name: 'Гигантский (40×40)', nx: 40, ny: 40 },
-maximum:  { name: 'Максимум (50×50)', nx: 50, ny: 50 }
+compact:  { name: 'Compact (3×3)', nx: 3, ny: 3 },
+small:    { name: 'Small (5×5)', nx: 5, ny: 5 },
+standard: { name: 'Standard (10×10)', nx: 10, ny: 10 },
+big:      { name: 'Big (20×20)', nx: 20, ny: 20 },
+huge:     { name: 'Huge (30×30)', nx: 30, ny: 30 },
+giant:    { name: 'Giant (40×40)', nx: 40, ny: 40 },
+maximum:  { name: 'Maximum (50×50)', nx: 50, ny: 50 }
 };
 const TILE_SHAPES = ['standard','circle','triangle'];
 const TILE_COLORS = ['ivory','metal','asphalt','bamboo'];
@@ -367,8 +367,8 @@ const w = window.innerWidth, h = window.innerHeight;
 const dpi = window.devicePixelRatio || 1;
 document.getElementById('sys-res').textContent = w + 'x' + h;
 document.getElementById('sys-dpi').textContent = dpi.toFixed(2);
-let type = "Десктоп";
-if (w < 768) type = "Мобильный";
+let type = "Desktop";
+if (w < 768) type = "Mobile";
 else if (dpi > 2) type = "Retina/HiDPI";
 document.getElementById('sys-type').textContent = type;
 try {
@@ -431,9 +431,9 @@ menuBackdrop.classList.remove('open');
 }
 async function newGame() {
 closeMenu();
-const ok = await showModal('Новая раскладка', 'Текущий прогресс будет потерян, будет сгенерирован новый сид. Продолжить?', [
-{ label: 'Продолжить', value: true },
-{ label: 'Отмена', value: false, blue: true }
+const ok = await showModal('New layout', 'Current progress will be lost and a new seed will be generated. Continue?', [
+{ label: 'Continue', value: true },
+{ label: 'Cancel', value: false, blue: true }
 ]);
 if (!ok) return;
 seedInput.value = '';
@@ -582,16 +582,16 @@ saveSettings();
 function updateSeedBar() {
 const el = document.getElementById('seed-bar');
 if (!el) return;
-const layoutName = LEVEL_NAMES[layoutSelect.value] || 'Случайная';
+const layoutName = LEVEL_NAMES[layoutSelect.value] || 'Random';
 const preset = TILE_PRESETS[presetSelect.value];
 const presetName = preset ? preset.name : '—';
 const sizeName = (SIZE_PRESETS[sizeSelect.value] || SIZE_PRESETS.standard).name;
-el.textContent = 'Сид: ' + (currentSeed || '—') +
+el.textContent = 'Seed: ' + (currentSeed || '—') +
 '  ·  ' + layoutName +
 '  ·  ' + sizeName +
 '  ·  ' + presetName +
-'  ·  костяшек: ' + tiles.length +
-(customTileImages.length > 0 ? '  ·  своих картинок: ' + customTileImages.length : '');
+'  ·  tiles: ' + tiles.length +
+(customTileImages.length > 0 ? '  ·  custom images: ' + customTileImages.length : '');
 }
 function updateHudPosition() {
 const hud = document.getElementById('hud');
@@ -1007,7 +1007,7 @@ document.getElementById('hud-shuffles').textContent = Math.max(0, SHUFFLE_LIMIT 
 const undoBtn = document.getElementById('undoBtn');
 if (undoBtn) undoBtn.disabled = history.length === 0;
 const sh = document.getElementById('shuffleBtn');
-if (sh) sh.textContent = 'Перемешать (' + Math.max(0, SHUFFLE_LIMIT - shufflesUsed) + ')';
+if (sh) sh.textContent = 'Shuffle (' + Math.max(0, SHUFFLE_LIMIT - shufflesUsed) + ')';
 }
 function afterChange() {
 rebuildGrid();
@@ -1099,8 +1099,8 @@ if (!hasMoves()) handleNoMoves();
 async function manualShuffle() {
 if (tiles.length === 0 || won) return;
 if (shufflesUsed >= SHUFFLE_LIMIT) {
-await showModal('Перемешивания закончились', 'Лимит перемешиваний (' + SHUFFLE_LIMIT + ') на эту партию исчерпан.', [
-{ label: 'Понятно', value: true, blue: true }
+await showModal('Shuffles exhausted', 'Shuffle limit (' + SHUFFLE_LIMIT + ') for this game has been used.', [
+{ label: 'Got it', value: true, blue: true }
 ]);
 return;
 }
@@ -1109,9 +1109,9 @@ reshuffle();
 async function handleNoMoves() {
 if (tiles.length === 0 || won) return;
 if (shufflesUsed < SHUFFLE_LIMIT) {
-const ok = await showModal('Ходов больше нет', 'Свободных пар не осталось. Перемешать оставшиеся костяшки? Перемешиваний осталось: ' + (SHUFFLE_LIMIT - shufflesUsed) + '. Также можно отменить последний ход.', [
-{ label: 'Перемешать', value: true },
-{ label: 'Закрыть', value: false, blue: true }
+const ok = await showModal('No moves left', 'No free pairs left. Shuffle remaining tiles? Shuffles left: ' + (SHUFFLE_LIMIT - shufflesUsed) + '. You can also undo the last move.', [
+{ label: 'Shuffle', value: true },
+{ label: 'Close', value: false, blue: true }
 ]);
 if (ok) {
 reshuffle();
@@ -1123,9 +1123,9 @@ return;
 }
 }
 } else {
-const ok = await showModal('Ходов больше нет', 'Перемешивания закончились, и свободных пар не осталось. Начать новую раскладку?', [
-{ label: 'Новая игра', value: true },
-{ label: 'Закрыть', value: false, blue: true }
+const ok = await showModal('No moves left', 'Shuffles are exhausted and no free pairs left. Start a new layout?', [
+{ label: 'New game', value: true },
+{ label: 'Close', value: false, blue: true }
 ]);
 if (ok) { seedInput.value = ''; initGame(); }
 }
@@ -1134,8 +1134,8 @@ async function showWin() {
 won = true;
 clearProgress();
 const m = Math.floor(elapsed / 60), s = elapsed % 60;
-await showModal('Победа!', 'Все пары убраны за ' + moves + ' ходов. Время: ' + m + ':' + String(s).padStart(2, '0') + '. Перемешиваний: ' + shufflesUsed + '.', [
-{ label: 'Новая игра', value: true }
+await showModal('You win!', 'All pairs cleared in ' + moves + ' moves. Time: ' + m + ':' + String(s).padStart(2, '0') + '. Shuffles: ' + shufflesUsed + '.', [
+{ label: 'New game', value: true }
 ]);
 seedInput.value = '';
 initGame();
