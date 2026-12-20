@@ -1167,6 +1167,7 @@ recordsDir = await pick.getDirectoryHandle('records', { create: false });
 } catch (e) {}
 }
 if (recordsDir) {
+try {
 const fileHandle = await recordsDir.getFileHandle(fileName, { create: true });
 const writable = await fileHandle.createWritable();
 await writable.write(text);
@@ -1175,6 +1176,12 @@ await showModal('Record saved', 'File ' + fileName + ' saved to the "records" fo
 { label: 'OK', value: true, blue: true }
 ]);
 return;
+} catch (e) {
+await showModal('Could not save to folder', 'Writing failed: ' + (e && e.message ? e.message : 'unknown error') + '. The file will be downloaded instead.', [
+{ label: 'OK', value: true, blue: true }
+]);
+break;
+}
 }
 let hint = '';
 try {
@@ -1210,7 +1217,7 @@ action = await showModal('You win!', 'All pairs cleared in ' + moves + ' moves. 
 { label: 'Save record', value: 'save', blue: true },
 { label: 'New game', value: 'new' }
 ]);
-if (action === 'save') await saveRecord();
+if (action === 'save') { try { await saveRecord(); } catch (e) {} }
 } while (action === 'save');
 seedInput.value = '';
 initGame();
