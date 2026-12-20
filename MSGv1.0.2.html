@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>MSG (MahjongSolitaireGame) v1.0.1</title>
+<title>MSG (MahjongSolitaireGame) v1.0.2</title>
 <link rel="icon" type="image/png" sizes="64x64" href="icon-64.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <style>
@@ -135,7 +135,7 @@ background:linear-gradient(135deg,#d4e8c8 0%,#a8d5a2 40%,#7cb87a 70%,#5a9a5e 100
 border-color:#4a7a4e;
 }
 .tile.selected{
-background:#f1c40f; border-color:#f39c12; transform:scale(1.08);
+background:#f1c40f; color:#2c3e50 !important; border-color:#f39c12; transform:scale(1.08);
 box-shadow:1px 1px 0 #d8d2c6, 2px 2px 0 #cfc9be, 3px 3px 0 #c1bbb0, 4px 4px 0 #b4aea3, 5px 5px 0 #a9a398, 6px 6px 0 #99937f, 0 0 0 2px #f39c12;
 }
 @media (hover:hover){
@@ -173,7 +173,7 @@ border-top:1px solid rgba(255,255,255,.06);
 <body>
 <div id="app-container">
 <div id="menu-panel" class="left">
-<h1>MSG (MahjongSolitaireGame) v1.0.1</h1>
+<h1>MSG (MahjongSolitaireGame) v1.0.2</h1>
 <div class="control-group">
 <label>Scale & Position</label>
 <select id="scaleMode" onchange="updateLayout(); saveSettings();">
@@ -484,7 +484,7 @@ function setTileFace(face, symIndex) {
 const img = customTileImages[symIndex];
 if (img) {
 face.textContent = '';
-face.style.color = '';
+face.style.color = tileColorSelect.value === 'asphalt' ? '#ffffff' : '';
 face.style.backgroundImage = 'url(' + img + ')';
 face.style.backgroundSize = 'cover';
 face.style.backgroundPosition = 'center';
@@ -493,7 +493,7 @@ return;
 face.style.backgroundImage = '';
 const preset = TILE_PRESETS[presetSelect.value];
 face.textContent = preset.symbols[symIndex];
-face.style.color = preset.colors[symIndex] || '';
+face.style.color = tileColorSelect.value === 'asphalt' ? '#ffffff' : (preset.colors[symIndex] || '');
 }
 function readFileAsDataUrl(file) {
 return new Promise((resolve, reject) => {
