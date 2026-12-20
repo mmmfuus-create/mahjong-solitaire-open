@@ -251,6 +251,15 @@ button:disabled{ background:#5d6d7e; cursor:default; }
         </div>
 
         <div class="control-group">
+            <label>Качество своих картинок</label>
+            <select id="tileImageQuality" onchange="changeImageQuality()">
+                <option value="64">64 px — производительность</option>
+                <option value="128" selected>128 px — по умолчанию</option>
+                <option value="256">256 px — детализация</option>
+            </select>
+        </div>
+
+        <div class="control-group">
             <label>Цвет костей</label>
             <select id="tileColor" onchange="applyTileColor(); saveSettings();">
                 <option value="ivory">Слоновая кость (классика)</option>
@@ -350,6 +359,7 @@ button:disabled{ background:#5d6d7e; cursor:default; }
     const shapeSelect = document.getElementById('shapeSelect');
     const tileColorSelect = document.getElementById('tileColor');
     const tileImagesInput = document.getElementById('tileImagesInput');
+    const tileImageQualitySelect = document.getElementById('tileImageQuality');
     const modalOverlay = document.getElementById('modal-overlay');
     const modalTitle = document.getElementById('modal-title');
     const modalText = document.getElementById('modal-text');
@@ -361,6 +371,7 @@ button:disabled{ background:#5d6d7e; cursor:default; }
 
     let tiles = [], currentSeed = '', selectedTile = null;
     let customTileImages = [];
+    let customTileImagesFull = [];
     let curScale = 1, panX = 0, panY = 0;
     let viewX = 0, viewY = 0, viewW = 800, viewH = 500;
     let dragStart = null, startPan = {x:0,y:0}, panning = false, justPanned = false;
@@ -415,7 +426,8 @@ button:disabled{ background:#5d6d7e; cursor:default; }
                 scale: scaleMode.value, menu: menuPosition.value,
                 layout: layoutSelect.value, preset: presetSelect.value, size: sizeSelect.value,
                 shape: shapeSelect.value,
-                tileColor: tileColorSelect.value
+                tileColor: tileColorSelect.value,
+                imageQuality: tileImageQualitySelect.value
             }));
         } catch (e) {}
     }
@@ -430,6 +442,7 @@ button:disabled{ background:#5d6d7e; cursor:default; }
             sizeSelect.value = s.size || 'standard';
             if (s.shape && TILE_SHAPES.includes(s.shape)) shapeSelect.value = s.shape;
             if (s.tileColor && TILE_COLORS.includes(s.tileColor)) tileColorSelect.value = s.tileColor;
+            if (s.imageQuality && ['64', '128', '256'].includes(s.imageQuality)) tileImageQualitySelect.value = s.imageQuality;
         }
         if (!presetSelect.value) presetSelect.value = 'classic';
         if (!SIZE_PRESETS[sizeSelect.value]) sizeSelect.value = 'standard';
@@ -538,31 +551,52 @@ button:disabled{ background:#5d6d7e; cursor:default; }
         face.style.color = preset.colors[symIndex] || '';
     }
 
-    function readAndScaleImage(file) {
+    function readFileAsDataUrl(file) {
         return new Promise((resolve, reject) => {
             const reader = new FileReader();
-            reader.onload = () => {
-                const img = new Image();
-                img.onload = () => {
-                    const scale = Math.min(1, 128 / Math.max(img.width, img.height));
-                    const canvas = document.createElement('canvas');
-                    canvas.width = Math.max(1, Math.round(img.width * scale));
-                    canvas.height = Math.max(1, Math.round(img.height * scale));
-                    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-                    resolve(canvas.toDataURL('image/png'));
-                };
-                img.onerror = reject;
-                img.src = reader.result;
-            };
+            reader.onload = () => resolve(reader.result);
             reader.onerror = reject;
             reader.readAsDataURL(file);
         });
     }
 
+    function scaleImageDataUrl(dataUrl, maxSize) {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => {
+                const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(img.width * scale));
+                canvas.height = Math.max(1, Math.round(img.height * scale));
+                canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                resolve(canvas.toDataURL('image/png'));
+            };
+            img.onerror = reject;
+            img.src = dataUrl;
+        });
+    }
+
+    // Исходники хранятся в рабочем разрешении (512px), а отображаемое качество
+    // (64/128/256) применяется отдельно: физический размер кости на экране не меняется.
+    async function deriveCustomImages() {
+        const quality = parseInt(tileImageQualitySelect.value, 10) || 128;
+        customTileImages = [];
+        for (const full of customTileImagesFull) customTileImages.push(await scaleImageDataUrl(full, quality));
+    }
+
+    async function changeImageQuality() {
+        if (customTileImagesFull.length > 0) {
+            await deriveCustomImages();
+            for (const t of tiles) setTileFace(t, +t.dataset.symbolIndex);
+            updateSeedBar();
+        }
+        saveSettings();
+    }
+
     function saveCustomImages() {
         try {
-            if (customTileImages.length > 0)
-                localStorage.setItem('mj_custom_images', JSON.stringify(customTileImages));
+            if (customTileImagesFull.length > 0)
+                localStorage.setItem('mj_custom_images', JSON.stringify(customTileImagesFull));
             else
                 localStorage.removeItem('mj_custom_images');
         } catch (e) {}
@@ -571,23 +605,26 @@ button:disabled{ background:#5d6d7e; cursor:default; }
     function loadCustomImages() {
         try {
             const arr = JSON.parse(localStorage.getItem('mj_custom_images') || '[]');
-            customTileImages = Array.isArray(arr) ? arr.filter(x => typeof x === 'string') : [];
+            customTileImagesFull = Array.isArray(arr) ? arr.filter(x => typeof x === 'string') : [];
         } catch (e) {
-            customTileImages = [];
+            customTileImagesFull = [];
         }
+        customTileImages = [];
     }
 
     tileImagesInput.addEventListener('change', async () => {
         if (tileImagesInput.files.length === 0) return;
-        const images = [];
-        for (const file of tileImagesInput.files) images.push(await readAndScaleImage(file));
-        customTileImages = images;
+        const full = [];
+        for (const file of tileImagesInput.files) full.push(await scaleImageDataUrl(await readFileAsDataUrl(file), 512));
+        customTileImagesFull = full;
         saveCustomImages();
+        await deriveCustomImages();
         initGame();
         saveSettings();
     });
 
     function clearTileImages() {
+        customTileImagesFull = [];
         customTileImages = [];
         saveCustomImages();
         tileImagesInput.value = '';
@@ -638,20 +675,6 @@ button:disabled{ background:#5d6d7e; cursor:default; }
         };
     }
 
-    // Фоновое поле подгоняется под крайние кости, а не занимает всё исходное место.
-    function applyBoardPanel(bounds) {
-        if (bounds) {
-            board.style.left = bounds.x + 'px';
-            board.style.top = bounds.y + 'px';
-            board.style.right = 'auto';
-            board.style.bottom = 'auto';
-            board.style.width = bounds.w + 'px';
-            board.style.height = bounds.h + 'px';
-        } else {
-            board.style.cssText = '';
-        }
-    }
-
     function updateLayout() {
         applyMenuPlacement();
         updateHudPosition();
@@ -675,7 +698,6 @@ button:disabled{ background:#5d6d7e; cursor:default; }
             scale = parseFloat(mode);
         }
         curScale = scale;
-        applyBoardPanel(bounds);
         applyTransform();
     }
 
@@ -1295,14 +1317,17 @@ button:disabled{ background:#5d6d7e; cursor:default; }
     }, 1000);
     window.addEventListener('beforeunload', saveProgress);
 
-    loadCustomImages();
-    restoreSettings();
-    analyzeDevice();
-    updateLayout();
-    if (!loadProgress()) initGame();
-    window.addEventListener('resize', updateLayout);
-    window.addEventListener('orientationchange', () => setTimeout(updateLayout, 150));
-    window.addEventListener('load', updateLayout);
+    (async () => {
+        loadCustomImages();
+        restoreSettings();
+        analyzeDevice();
+        updateLayout();
+        await deriveCustomImages();
+        if (!loadProgress()) initGame();
+        window.addEventListener('resize', updateLayout);
+        window.addEventListener('orientationchange', () => setTimeout(updateLayout, 150));
+        window.addEventListener('load', updateLayout);
+    })();
 </script>
 
 </body>
