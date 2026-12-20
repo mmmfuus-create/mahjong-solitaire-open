@@ -253,9 +253,9 @@ button:disabled{ background:#5d6d7e; cursor:default; }
         <div class="control-group">
             <label>Качество своих картинок</label>
             <select id="tileImageQuality" onchange="changeImageQuality()">
-                <option value="64">64 px — производительность</option>
-                <option value="128" selected>128 px — по умолчанию</option>
-                <option value="256">256 px — детализация</option>
+                <option value="128">128 px — производительность</option>
+                <option value="512" selected>512 px — стандарт</option>
+                <option value="1024">1024 px — детализация</option>
             </select>
         </div>
 
@@ -442,7 +442,7 @@ button:disabled{ background:#5d6d7e; cursor:default; }
             sizeSelect.value = s.size || 'standard';
             if (s.shape && TILE_SHAPES.includes(s.shape)) shapeSelect.value = s.shape;
             if (s.tileColor && TILE_COLORS.includes(s.tileColor)) tileColorSelect.value = s.tileColor;
-            if (s.imageQuality && ['64', '128', '256'].includes(s.imageQuality)) tileImageQualitySelect.value = s.imageQuality;
+            if (s.imageQuality && ['128', '512', '1024'].includes(s.imageQuality)) tileImageQualitySelect.value = s.imageQuality;
         }
         if (!presetSelect.value) presetSelect.value = 'classic';
         if (!SIZE_PRESETS[sizeSelect.value]) sizeSelect.value = 'standard';
@@ -576,17 +576,32 @@ button:disabled{ background:#5d6d7e; cursor:default; }
         });
     }
 
-    // Исходники хранятся в рабочем разрешении (512px), а отображаемое качество
-    // (64/128/256) применяется отдельно: физический размер кости на экране не меняется.
+    // Исходники хранятся в рабочем разрешении (1024px), а отображаемое качество
+    // (128/512/1024) применяется отдельно: физический размер кости на экране не меняется.
     async function deriveCustomImages() {
-        const quality = parseInt(tileImageQualitySelect.value, 10) || 128;
+        const quality = parseInt(tileImageQualitySelect.value, 10) || 512;
         customTileImages = [];
         for (const full of customTileImagesFull) customTileImages.push(await scaleImageDataUrl(full, quality));
+    }
+
+    // Декодируем новые изображения заранее: подстановка уже декодированного образа
+    // убирает мерцание при смене качества — старое остаётся видимым до готовности нового.
+    function preloadImages(dataUrls) {
+        return Promise.all(dataUrls.map(url => new Promise(resolve => {
+            const img = new Image();
+            img.onload = () => {
+                if (img.decode) img.decode().then(resolve, resolve);
+                else resolve();
+            };
+            img.onerror = resolve;
+            img.src = url;
+        })));
     }
 
     async function changeImageQuality() {
         if (customTileImagesFull.length > 0) {
             await deriveCustomImages();
+            await preloadImages(customTileImages);
             for (const t of tiles) setTileFace(t, +t.dataset.symbolIndex);
             updateSeedBar();
         }
@@ -615,10 +630,11 @@ button:disabled{ background:#5d6d7e; cursor:default; }
     tileImagesInput.addEventListener('change', async () => {
         if (tileImagesInput.files.length === 0) return;
         const full = [];
-        for (const file of tileImagesInput.files) full.push(await scaleImageDataUrl(await readFileAsDataUrl(file), 512));
+        for (const file of tileImagesInput.files) full.push(await scaleImageDataUrl(await readFileAsDataUrl(file), 1024));
         customTileImagesFull = full;
         saveCustomImages();
         await deriveCustomImages();
+        await preloadImages(customTileImages);
         initGame();
         saveSettings();
     });
@@ -1323,6 +1339,7 @@ button:disabled{ background:#5d6d7e; cursor:default; }
         analyzeDevice();
         updateLayout();
         await deriveCustomImages();
+        await preloadImages(customTileImages);
         if (!loadProgress()) initGame();
         window.addEventListener('resize', updateLayout);
         window.addEventListener('orientationchange', () => setTimeout(updateLayout, 150));
