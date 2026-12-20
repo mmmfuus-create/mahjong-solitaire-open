@@ -327,7 +327,6 @@ button:disabled{ background:#5d6d7e; cursor:default; }
     const SHUFFLE_LIMIT = 3;
     const SAVE_KEY = 'mj_progress_v2';
     const STACK_DX = 6, STACK_DY = 8;
-    const MODULE_STEP_X = 800, MODULE_STEP_Y = 500;
     const EMPTY_CELLS = [];
 
     const board = document.getElementById('board');
@@ -612,45 +611,18 @@ button:disabled{ background:#5d6d7e; cursor:default; }
     }
     function layoutPyramid(nx, ny) {
         const l = [];
-        // nx, ny - размеры поля в костях (например, 10 для стандарта)
-        // Создаём пирамиду, масштабированную под доступное пространство
-
-        const maxW = Math.min(nx - 2, 12);  // Максимальная ширина пирамиды
-        const maxH = Math.min(ny - 2, 8);   // Максимальная глубина
-
-        if (maxW < 4 || maxH < 3) {
-            // Слишком маленькое поле - простая раскладка
-            buildRect(l, 1, 1, Math.max(2, nx - 2), Math.max(2, ny - 2), 0);
-            return l;
+        // Основание заполняет всё поле целиком, каждый следующий слой уже
+        // на 1 кость с каждой стороны — высота растёт к центру (максимум 5 слоёв).
+        // На больших полях слои обрезаются по лимиту костяшек, иначе
+        // генерация раскладки зависала бы на десятки секунд.
+        const MAX_TILES = 5000;
+        for (let z = 0; z < 5; z++) {
+            const w = nx - z * 2, h = ny - z * 2;
+            if (w < 1 || h < 1) break;
+            if (z > 0 && l.length + w * h > MAX_TILES) break;
+            buildRect(l, z, z, w, h, z);
         }
-
-        const startX = Math.max(1, Math.floor((nx - maxW) / 2));
-        const startY = Math.max(1, Math.floor((ny - maxH) / 2));
-
-        // Основание пирамиды
-        buildRect(l, startX, startY, maxW, maxH, 0);
-
-        // Второй этаж (75%)
-        const w2 = Math.max(3, Math.floor(maxW * 0.75));
-        const h2 = Math.max(2, Math.floor(maxH * 0.7));
-        const x2 = startX + Math.floor((maxW - w2) / 2);
-        const y2 = startY + Math.floor((maxH - h2) / 2);
-        buildRect(l, x2, y2, w2, h2, 1);
-
-        // Третий этаж (50%)
-        const w3 = Math.max(2, Math.floor(maxW * 0.5));
-        const h3 = Math.max(1, Math.floor(maxH * 0.5));
-        const x3 = startX + Math.floor((maxW - w3) / 2);
-        const y3 = startY + Math.floor((maxH - h3) / 2);
-        buildRect(l, x3, y3, w3, h3, 2);
-
-        // Верхушка (25%)
-        const w4 = Math.max(1, Math.floor(maxW * 0.25));
-        const h4 = Math.max(1, Math.floor(maxH * 0.3));
-        const x4 = startX + Math.floor((maxW - w4) / 2);
-        const y4 = startY + Math.floor((maxH - h4) / 2);
-        buildRect(l, x4, y4, w4, h4, 3);
-
+        if (l.length % 2 !== 0) l.pop();
         return l;
     }
     function layoutSnake() {
@@ -776,27 +748,9 @@ button:disabled{ background:#5d6d7e; cursor:default; }
         // Для случайной раскладки W и H - это размеры в костях
         if (type === 'random') return generateRandomLayout(random, nx, ny);
 
-        // Для пирамиды и города масштабируем под размер поля
-        const base = type === 'pyramid' ? layoutPyramid(nx, ny) : layoutCity(nx, ny, random);
-        const l = [];
-
-        // Город сам заполняет всё поле просветами, поэтому модульное
-        // повторение нужно только пирамиде (иначе модули накладывались)
-        const modulesX = type === 'city' ? 1 : Math.max(1, Math.floor(nx / 10));
-        const modulesY = type === 'city' ? 1 : Math.max(1, Math.floor(ny / 10));
-
-        for (let my = 0; my < modulesY; my++) {
-            for (let mx = 0; mx < modulesX; mx++) {
-                for (const p of base) {
-                    l.push({ 
-                        x: p.x + mx * MODULE_STEP_X, 
-                        y: p.y + my * MODULE_STEP_Y, 
-                        z: p.z 
-                    });
-                }
-            }
-        }
-        return l;
+        // Пирамида и город сами заполняют всё поле под выбранный размер,
+        // модульное повторение больше не нужно
+        return type === 'pyramid' ? layoutPyramid(nx, ny) : layoutCity(nx, ny, random);
     }
 
     // === ЧЕСТНЫЙ ОБРАТНЫЙ СОЛВЕР (для всех раскладок) ===
