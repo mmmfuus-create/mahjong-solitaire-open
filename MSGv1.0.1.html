@@ -1149,7 +1149,8 @@ const lines = [
 ];
 const text = lines.join('\n');
 const fileName = 'MSG-record-' + String(currentSeed || 'seed').replace(/[^A-Za-z0-9_-]/g, '_') + '.txt';
-if (window.showDirectoryPicker) {
+const isMobileUA = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+if (window.showDirectoryPicker && !isMobileUA) {
 while (true) {
 let pick;
 try {
@@ -1177,7 +1178,8 @@ await showModal('Record saved', 'File ' + fileName + ' saved to the "records" fo
 ]);
 return;
 } catch (e) {
-await showModal('Could not save to folder', 'Writing failed: ' + (e && e.message ? e.message : 'unknown error') + '. The file will be downloaded instead.', [
+const errText = (e && e.message ? e.message : 'unknown error').replace(/\.+$/, '');
+await showModal('Could not save to folder', 'Writing failed: ' + errText + '. The file will be downloaded instead.', [
 { label: 'OK', value: true, blue: true }
 ]);
 break;
@@ -1206,6 +1208,11 @@ document.body.appendChild(a);
 a.click();
 a.remove();
 setTimeout(() => URL.revokeObjectURL(url), 1000);
+if (isMobileUA) {
+await showModal('Record downloaded', 'File ' + fileName + ' downloaded to your Downloads folder. Move it to the "records" folder inside your game folder if needed.', [
+{ label: 'OK', value: true, blue: true }
+]);
+}
 }
 async function showWin() {
 won = true;
