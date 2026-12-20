@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>MSG (MahjongSolitaireGame) v1.0.0</title>
+<title>MSG (MahjongSolitaireGame) v1.0.1</title>
 <link rel="icon" type="image/png" sizes="64x64" href="icon-64.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <style>
@@ -24,7 +24,7 @@ touch-action:manipulation; -webkit-tap-highlight-color:transparent; overscroll-b
 #menu-panel{ background:rgba(0,0,0,0.25); padding:16px; display:flex; flex-direction:column; gap:12px; overflow-y:auto; }
 #menu-panel.left{ order:1; border-right:2px solid rgba(255,255,255,0.08); width:250px; flex-shrink:0; }
 #menu-panel.right{ order:2; border-left:2px solid rgba(255,255,255,0.08); width:250px; flex-shrink:0; }
-#menu-panel.top{ position:absolute; top:0; left:0; right:0; z-index:1000; flex-direction:row; flex-wrap:wrap; background:rgba(44,62,80,0.95); }
+#menu-panel.top{ position:absolute; top:0; max-height:100dvh; overflow-y:auto; left:0; right:0; z-index:1000; flex-direction:row; flex-wrap:wrap; background:rgba(44,62,80,0.95); }
 #game-area{ flex-grow:1; position:relative; overflow:hidden; order:1; touch-action:none; cursor:grab; }
 #game-area.panning{ cursor:grabbing; }
 #menu-panel.right ~ #game-area{ order:1; }
@@ -37,7 +37,7 @@ touch-action:manipulation; -webkit-tap-highlight-color:transparent; overscroll-b
 #menu-panel.drawer.open{ transform:translateX(0); }
 #menu-panel.drawer.drawer-right{ left:auto; right:0; transform:translateX(105%); }
 #menu-panel.drawer.drawer-right.open{ transform:translateX(0); }
-#menu-panel.drawer.top-drawer{ left:0; right:0; top:0; bottom:auto; width:100%; transform:translateY(-105%); }
+#menu-panel.drawer.top-drawer{ left:0; right:0; top:0; bottom:auto; max-height:100dvh; overflow-y:auto; width:100%; transform:translateY(-105%); }
 #menu-panel.drawer.top-drawer.open{ transform:translateY(0); }
 #menu-backdrop.open{ display:block; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:1100; }
 }
@@ -173,7 +173,7 @@ border-top:1px solid rgba(255,255,255,.06);
 <body>
 <div id="app-container">
 <div id="menu-panel" class="left">
-<h1>MSG (MahjongSolitaireGame) v1.0.0</h1>
+<h1>MSG (MahjongSolitaireGame) v1.0.1</h1>
 <div class="control-group">
 <label>Scale & Position</label>
 <select id="scaleMode" onchange="updateLayout(); saveSettings();">
