@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Маджонг Солитер PRO</title>
+<style>
+:root{
+    --bg-color:#2c3e50; --panel-color:#34495e; --text-color:#ecf0f1;
+    --accent-color:#e74c3c; --tile-bg:#ecf0f1; --tile-text:#2c3e50;
+    --shadow-color:#10161d;
+}
+*{ box-sizing:border-box; }
+html,body{ height:100%; }
+body{
+    font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;
+    background:var(--bg-color); color:var(--text-color); margin:0;
+    overflow:hidden; height:100dvh;
+    touch-action:manipulation; -webkit-tap-highlight-color:transparent; overscroll-behavior:none;
+}
+#app-container{ display:flex; width:100vw; height:100dvh; position:relative; }
+
+#menu-panel{ background:rgba(0,0,0,0.25); padding:16px; display:flex; flex-direction:column; gap:12px; overflow-y:auto; }
+#menu-panel.left{ order:1; border-right:2px solid rgba(255,255,255,0.08); width:250px; flex-shrink:0; }
+#menu-panel.right{ order:2; border-left:2px solid rgba(255,255,255,0.08); width:250px; flex-shrink:0; }
+#menu-panel.top{ position:absolute; top:0; left:0; right:0; z-index:1000; flex-direction:row; flex-wrap:wrap; background:rgba(44,62,80,0.95); }
+
+#game-area{ flex-grow:1; position:relative; overflow:hidden; order:1; touch-action:none; cursor:grab; }
+#game-area.panning{ cursor:grabbing; }
+#menu-panel.right ~ #game-area{ order:1; }
+#menu-panel.left ~ #game-area{ order:2; }
+
+#menu-toggle{ display:none; position:fixed; top:10px; left:10px; z-index:1200; padding:8px 14px; font-size:18px; border-radius:8px; background:rgba(0,0,0,.5); color:#fff; border:1px solid rgba(255,255,255,.25); cursor:pointer; }
+#menu-backdrop{ display:none; }
+@media (max-width:767px){
+    #menu-toggle{ display:block; }
+    #menu-panel.drawer{ position:fixed; top:0; left:0; bottom:0; width:min(300px,85vw); margin:0; transform:translateX(-105%); transition:transform .25s ease; z-index:1150; background:rgba(30,41,54,.97); box-shadow:4px 0 20px rgba(0,0,0,.5); }
+    #menu-panel.drawer.open{ transform:translateX(0); }
+    #menu-panel.drawer.drawer-right{ left:auto; right:0; transform:translateX(105%); }
+    #menu-panel.drawer.drawer-right.open{ transform:translateX(0); }
+    #menu-panel.drawer.top-drawer{ left:0; right:0; top:0; bottom:auto; width:100%; transform:translateY(-105%); }
+    #menu-panel.drawer.top-drawer.open{ transform:translateY(0); }
+    #menu-backdrop.open{ display:block; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:1100; }
+}
+
+h1{ font-size:1.4rem; margin:0 0 6px 0; text-align:center; }
+.control-group{ display:flex; flex-direction:column; gap:4px; }
+label{ font-size:.85rem; opacity:.8; }
+input,select,button{ padding:9px; border-radius:5px; border:none; font-size:.95rem; width:100%; }
+button{ background:var(--accent-color); color:#fff; cursor:pointer; font-weight:bold; transition:background .2s; }
+button:hover{ background:#c0392b; }
+button.blue{ background:#2980b9; }
+button.blue:hover{ background:#1f6d9e; }
+button:disabled{ background:#5d6d7e; cursor:default; }
+
+#board-container{ position:absolute; left:0; top:0; width:800px; height:500px; transform-origin:0 0; transition:transform .25s ease; will-change:transform; }
+#board-container.no-anim{ transition:none; }
+#board{ position:absolute; inset:0; background:var(--panel-color); border-radius:10px; isolation:isolate; }
+
+.tile{
+    position:absolute; background:var(--tile-bg); border:1px solid #bdc3c7; border-radius:5px;
+    display:flex; justify-content:center; align-items:center; font-weight:bold; color:var(--tile-text);
+    cursor:pointer; user-select:none; -webkit-user-select:none;
+    box-shadow:1px 1px 0 #d8d2c6, 2px 2px 0 #cfc9be, 3px 3px 0 #c1bbb0, 4px 4px 0 #b4aea3, 5px 5px 0 #a9a398, 6px 6px 0 #99937f;
+    transition:transform .12s ease, background-color .15s ease, border-color .15s ease;
+}
+/* === ФОРМЫ КОСТЕЙ (объёмные) === */
+.tile.shape-circle{
+    border-radius:50%;
+    background:radial-gradient(circle at 32% 28%, #ffffff 0%, #f0ebe0 35%, #d9d2c0 70%, #b8b0a0 100%);
+    border:2px solid #a09a8a;
+    box-shadow:
+        2px 3px 0 #c9c2b0,
+        4px 6px 0 #b4ada0,
+        6px 9px 0 #a09a90,
+        8px 12px 0 #8a8478,
+        10px 14px 6px rgba(0,0,0,.35);
+}
+.tile.shape-circle.blocked{
+    box-shadow:
+        2px 3px 0 #c9c2b0,
+        4px 6px 0 #b4ada0,
+        6px 9px 0 #a09a90,
+        8px 12px 0 #8a8478,
+        10px 14px 6px rgba(0,0,0,.35),
+        inset 0 0 0 60px rgba(45,52,58,.42);
+}
+.tile.shape-circle.selected{
+    box-shadow:
+        2px 3px 0 #c9c2b0,
+        4px 6px 0 #b4ada0,
+        6px 9px 0 #a09a90,
+        8px 12px 0 #8a8478,
+        10px 14px 6px rgba(0,0,0,.35),
+        0 0 0 3px #f39c12;
+}
+
+.tile.shape-triangle{
+    clip-path:polygon(50% 2%, 98% 98%, 2% 98%);
+    border:none;
+    background:linear-gradient(160deg, #ffffff 0%, #f0ebe0 30%, #d9d2c0 60%, #b8b0a0 100%);
+}
+.tile.shape-triangle::before{
+    content:''; position:absolute; inset:0;
+    clip-path:polygon(50% 2%, 98% 98%, 2% 98%);
+    background:linear-gradient(160deg, rgba(255,255,255,.9) 0%, rgba(240,235,224,.4) 40%, rgba(160,152,138,.6) 100%);
+    z-index:0;
+    pointer-events:none;
+}
+.tile.shape-triangle::after{
+    content:''; position:absolute; inset:0;
+    clip-path:polygon(50% 2%, 98% 98%, 2% 98%);
+    box-shadow:inset -4px -6px 12px rgba(0,0,0,.25), inset 4px 6px 12px rgba(255,255,255,.6);
+    z-index:0;
+    pointer-events:none;
+}
+.tile.shape-triangle.blocked::before{
+    background:linear-gradient(160deg, rgba(255,255,255,.3) 0%, rgba(45,52,58,.5) 100%);
+}
+.tile.shape-triangle.selected{
+    filter:drop-shadow(0 0 4px #f39c12) drop-shadow(0 0 8px rgba(243,156,18,.5));
+}
+
+/* === ЦВЕТОВЫЕ ТЕМЫ КОСТЕЙ === */
+.tile.theme-ivory{
+    background:linear-gradient(135deg,#fff8ee 0%,#f5f0e1 40%,#e0d5c0 100%);
+    border-color:#c9bfa8;
+}
+.tile.theme-metal{
+    background:linear-gradient(135deg,#f0f0f0 0%,#d0d0d0 35%,#a8a8a8 70%,#888888 100%);
+    border-color:#707070;
+}
+.tile.theme-asphalt{
+    background:linear-gradient(135deg,#4a5560 0%,#2d3436 50%,#1a1f22 100%);
+    border-color:#0f1214;
+    color:#ffffff;
+}
+.tile.theme-asphalt.blocked{
+    box-shadow:1px 1px 0 #1a1e22, 2px 2px 0 #15181b, 3px 3px 0 #101315, 4px 4px 0 #0b0d0f, 5px 5px 0 #060708, 6px 6px 0 #020303, inset 0 0 0 60px rgba(0,0,0,.55);
+}
+.tile.theme-bamboo{
+    background:linear-gradient(135deg,#d4e8c8 0%,#a8d5a2 40%,#7cb87a 70%,#5a9a5e 100%);
+    border-color:#4a7a4e;
+}
+.tile.selected{
+    background:#f1c40f; border-color:#f39c12; transform:scale(1.08);
+    box-shadow:1px 1px 0 #d8d2c6, 2px 2px 0 #cfc9be, 3px 3px 0 #c1bbb0, 4px 4px 0 #b4aea3, 5px 5px 0 #a9a398, 6px 6px 0 #99937f, 0 0 0 2px #f39c12;
+}
+@media (hover:hover){
+    .tile.free:hover{ border-color:var(--accent-color); transform:translateY(-2px); }
+}
+.tile.blocked{
+    box-shadow:1px 1px 0 #d8d2c6, 2px 2px 0 #cfc9be, 3px 3px 0 #c1bbb0, 4px 4px 0 #b4aea3, 5px 5px 0 #a9a398, 6px 6px 0 #99937f, inset 0 0 0 60px rgba(45,52,58,.42);
+    cursor:default;
+}
+
+#hud{
+    position:absolute; left:12px; bottom:10px; z-index:500;
+    background:rgba(0,0,0,.45); padding:6px 12px; border-radius:8px;
+    font-size:.8rem; white-space:nowrap; pointer-events:none;
+}
+#hud span{ color:#f1c40f; font-weight:bold; }
+
+#modal-overlay{ display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:3000; justify-content:center; align-items:center; }
+#modal-overlay.open{ display:flex; }
+#modal{ background:var(--panel-color); border-radius:10px; padding:22px 26px; max-width:360px; width:88%; text-align:center; box-shadow:0 10px 40px rgba(0,0,0,.6); }
+#modal h3{ margin:0 0 10px; }
+#modal p{ margin:0 0 16px; font-size:.95rem; line-height:1.45; }
+#modal .modal-buttons{ display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+#modal button{ width:auto; min-width:110px; }
+
+#seed-bar{
+    position:absolute; left:0; right:0; bottom:0;
+    padding:4px 10px; font-size:.75rem;
+    background:rgba(0,0,0,.4); color:var(--text-color);
+    pointer-events:none; z-index:2000;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    border-top:1px solid rgba(255,255,255,.06);
+}
+
+#sys-info{ font-size:.75rem; background:rgba(0,0,0,.3); padding:8px; border-radius:5px; margin-top:auto; }
+#sys-info span{ color:#3498db; font-weight:bold; }
+</style>
+</head>
+<body>
+
+<div id="app-container">
+    <div id="menu-panel" class="left">
+        <h1>Маджонг PRO</h1>
+
+        <div class="control-group">
+            <label>Масштаб и Положение</label>
+            <select id="scaleMode" onchange="updateLayout(); saveSettings();">
+                <option value="fit">Границы (Вписать в экран)</option>
+                <option value="center">Центрирование (По размеру)</option>
+                <option value="0.5">50%</option>
+                <option value="0.75">75%</option>
+                <option value="1.0">100%</option>
+                <option value="1.25">125%</option>
+                <option value="1.5">150%</option>
+                <option value="1.75">175%</option>
+                <option value="2.0">200%</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>Положение меню (Сплит)</label>
+            <select id="menuPosition" onchange="updateLayout(); saveSettings();">
+                <option value="left">Меню слева</option>
+                <option value="right">Меню справа</option>
+                <option value="top">Меню сверху (оверлей)</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>Уровень (раскладка)</label>
+            <select id="layoutSelect" onchange="initGame(); saveSettings();">
+                <option value="pyramid">Пирамида</option>
+                <option value="city">Город</option>
+                <option value="random">Случайная</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>Размер поля (пределы в костях)</label>
+            <select id="sizeSelect" onchange="initGame(); saveSettings();">
+                <option value="compact">Компакт (3×3)</option>
+                <option value="small">Небольшой (5×5)</option>
+                <option value="standard">Стандарт (10×10)</option>
+                <option value="big">Большой (20×20)</option>
+                <option value="huge">Огромный (30×30)</option>
+                <option value="giant">Гигантский (40×40)</option>
+                <option value="maximum">Максимум (50×50)</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>Сид генерации</label>
+            <input type="text" id="seedInput" placeholder="Пусто — случайный">
+        </div>
+
+        <div class="control-group">
+            <label>Стиль костяшек</label>
+            <select id="presetSelect" onchange="initGame(); saveSettings();"></select>
+        </div>
+
+        <div class="control-group">
+            <label>Цвет костей</label>
+            <select id="tileColor" onchange="applyTileColor(); saveSettings();">
+                <option value="ivory">Слоновая кость (классика)</option>
+                <option value="metal">Светло-серый (металл)</option>
+                <option value="asphalt">Мокрый асфальт (тёмный)</option>
+                <option value="bamboo">Зелёный (бамбук)</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>Форма костей</label>
+            <select id="shapeSelect" onchange="applyShape(); saveSettings();">
+                <option value="standard">Стандарт (прямоугольник)</option>
+                <option value="circle">Круглые</option>
+                <option value="triangle">Треугольные</option>
+            </select>
+        </div>
+
+        <button onclick="newGame()">Новая раскладка</button>
+        <button class="blue" id="undoBtn" onclick="undoMove()">Отменить ход (Ctrl+Z)</button>
+        <button class="blue" id="shuffleBtn" onclick="manualShuffle()">Перемешать (3)</button>
+        <button class="blue" onclick="applySeed()">Применить сид</button>
+        <button class="blue" onclick="reloadGame()">Перезагрузить игру (Ctrl+R)</button>
+
+        <div id="sys-info">
+            <strong>Анализ системы:</strong><br>
+            Разрешение: <span id="sys-res"></span><br>
+            DPI (Pixel Ratio): <span id="sys-dpi"></span><br>
+            Тип: <span id="sys-type"></span>
+        </div>
+    </div>
+
+    <div id="game-area">
+        <div id="board-container">
+            <div id="board"></div>
+        </div>
+        <div id="hud">
+            Время: <span id="hud-time">0:00</span> &nbsp;·&nbsp;
+            Ходы: <span id="hud-moves">0</span> &nbsp;·&nbsp;
+            Пары: <span id="hud-pairs">0</span> &nbsp;·&nbsp;
+            Перемешиваний: <span id="hud-shuffles">3</span>
+        </div>
+        <div id="seed-bar">Сид: —</div>
+    </div>
+</div>
+
+<div id="menu-backdrop" onclick="toggleMenu()"></div>
+<button id="menu-toggle" onclick="toggleMenu()">☰</button>
+
+<div id="modal-overlay">
+    <div id="modal">
+        <h3 id="modal-title"></h3>
+        <p id="modal-text"></p>
+        <div class="modal-buttons" id="modal-buttons"></div>
+    </div>
+</div>
+
+<script>
+    const TILE_PRESETS = {
+        classic: { name: "Классика (Маджонг)", symbols: ['🀇','🀈','🀉','🀊','🀋','🀌','🀍','🀎','🀏','🀙','🀚','🀛','🀜','🀝','🀞','🀟','🀠','🀡','🐉','🐦','🌸','💰','🔥','🌊'], colors: {} },
+        neon: { name: "Неон / Sci-Fi", symbols: ['⚡','💠','🔷','🛸','🤖','👾','🎮','🕹️','💾','🖥️','🔌','🛰️','🔭','⚛️','🧬','🚀','💻','📡'], colors: { 0:"#00ffff",1:"#ff00ff",2:"#00ff00",3:"#ffff00",4:"#ff0000",5:"#0000ff",12:"#00ffff",15:"#ff00ff" } },
+        minimal: { name: "Минимализм", symbols: ['●','○','■','□','▲','△','▼','▽','◆','◇','★','☆','⬤','◯','⬛','⬜','🔺','🔻'], colors: { 0:"#333",2:"#333",4:"#333",6:"#333",8:"#333" } }
+    };
+
+    const LEVEL_NAMES = { pyramid:'Пирамида', snake:'Змея', city:'Город', random:'Случайная' };
+
+    const SIZE_PRESETS = {
+        compact:  { name: 'Компакт (3×3)', nx: 3, ny: 3 },
+        small:    { name: 'Небольшой (5×5)', nx: 5, ny: 5 },
+        standard: { name: 'Стандарт (10×10)', nx: 10, ny: 10 },
+        big:      { name: 'Большой (20×20)', nx: 20, ny: 20 },
+        huge:     { name: 'Огромный (30×30)', nx: 30, ny: 30 },
+        giant:    { name: 'Гигантский (40×40)', nx: 40, ny: 40 },
+        maximum:  { name: 'Максимум (50×50)', nx: 50, ny: 50 }
+    };
+
+    const TILE_SHAPES = ['standard','circle','triangle'];
+    const TILE_COLORS = ['ivory','metal','asphalt','bamboo'];
+
+    const SHUFFLE_LIMIT = 3;
+    const SAVE_KEY = 'mj_progress_v2';
+    const STACK_DX = 6, STACK_DY = 8;
+    const MODULE_STEP_X = 800, MODULE_STEP_Y = 500;
+    const EMPTY_CELLS = [];
+
+    const board = document.getElementById('board');
+    const boardContainer = document.getElementById('board-container');
+    const menuPanel = document.getElementById('menu-panel');
+    const menuBackdrop = document.getElementById('menu-backdrop');
+    const gameArea = document.getElementById('game-area');
+    const scaleMode = document.getElementById('scaleMode');
+    const menuPosition = document.getElementById('menuPosition');
+    const layoutSelect = document.getElementById('layoutSelect');
+    const presetSelect = document.getElementById('presetSelect');
+    const seedInput = document.getElementById('seedInput');
+    const sizeSelect = document.getElementById('sizeSelect');
+    const shapeSelect = document.getElementById('shapeSelect');
+    const tileColorSelect = document.getElementById('tileColor');
+    const modalOverlay = document.getElementById('modal-overlay');
+    const modalTitle = document.getElementById('modal-title');
+    const modalText = document.getElementById('modal-text');
+    const modalButtons = document.getElementById('modal-buttons');
+
+    let BOARD_W = 800, BOARD_H = 500;
+    const TILE_W = 50, TILE_H = 60;
+    const COVER_TOL = 10;
+
+    let tiles = [], currentSeed = '', selectedTile = null;
+    let curScale = 1, panX = 0, panY = 0;
+    let dragStart = null, startPan = {x:0,y:0}, panning = false, justPanned = false;
+
+    let history = [], moves = 0, shufflesUsed = 0, elapsed = 0, won = false;
+    let grid = new Map();
+
+    for (let key in TILE_PRESETS) {
+        let option = document.createElement('option');
+        option.value = key;
+        option.textContent = TILE_PRESETS[key].name;
+        presetSelect.appendChild(option);
+    }
+
+    // === МОДАЛЬНЫЕ ОКНА ===
+    function showModal(title, text, buttons) {
+        return new Promise(resolve => {
+            modalTitle.textContent = title;
+            modalText.textContent = text;
+            modalButtons.innerHTML = '';
+            for (const btn of buttons) {
+                const b = document.createElement('button');
+                b.textContent = btn.label;
+                if (btn.blue) b.className = 'blue';
+                b.onclick = () => { modalOverlay.classList.remove('open'); resolve(btn.value); };
+                modalButtons.appendChild(b);
+            }
+            modalOverlay.classList.add('open');
+        });
+    }
+
+    function analyzeDevice() {
+        const w = window.innerWidth, h = window.innerHeight;
+        const dpi = window.devicePixelRatio || 1;
+        document.getElementById('sys-res').textContent = w + 'x' + h;
+        document.getElementById('sys-dpi').textContent = dpi.toFixed(2);
+        let type = "Десктоп";
+        if (w < 768) type = "Мобильный";
+        else if (dpi > 2) type = "Retina/HiDPI";
+        document.getElementById('sys-type').textContent = type;
+        try {
+            if (!localStorage.getItem('mahjong_auto_setup')) {
+                scaleMode.value = 'fit';
+                localStorage.setItem('mahjong_auto_setup', 'true');
+            }
+        } catch (e) {}
+    }
+
+    function saveSettings() {
+        try {
+            localStorage.setItem('mj_settings', JSON.stringify({
+                scale: scaleMode.value, menu: menuPosition.value,
+                layout: layoutSelect.value, preset: presetSelect.value, size: sizeSelect.value,
+                shape: shapeSelect.value,
+                tileColor: tileColorSelect.value
+            }));
+        } catch (e) {}
+    }
+    function restoreSettings() {
+        let s = null;
+        try { s = JSON.parse(localStorage.getItem('mj_settings') || 'null'); } catch(e) {}
+        if (s) {
+            scaleMode.value = s.scale || 'fit';
+            menuPosition.value = s.menu || 'left';
+            layoutSelect.value = s.layout || 'pyramid';
+            presetSelect.value = s.preset || 'classic';
+            sizeSelect.value = s.size || 'standard';
+            if (s.shape && TILE_SHAPES.includes(s.shape)) shapeSelect.value = s.shape;
+            if (s.tileColor && TILE_COLORS.includes(s.tileColor)) tileColorSelect.value = s.tileColor;
+        }
+        if (!presetSelect.value) presetSelect.value = 'classic';
+        if (!SIZE_PRESETS[sizeSelect.value]) sizeSelect.value = 'standard';
+    }
+
+    function applyMenuPlacement() {
+        const pos = menuPosition.value;
+        const mobile = window.innerWidth < 768;
+
+        menuPanel.classList.remove('left','right','top','drawer','open','top-drawer','drawer-right');
+        menuPanel.style.cssText = '';
+        menuBackdrop.classList.remove('open');
+
+        if (mobile) {
+            menuPanel.classList.add('drawer');
+            menuPanel.classList.toggle('top-drawer', pos === 'top');
+            menuPanel.classList.toggle('drawer-right', pos === 'right');
+        } else {
+            if (pos === 'left') menuPanel.classList.add('left');
+            else if (pos === 'right') menuPanel.classList.add('right');
+            else menuPanel.classList.add('top');
+        }
+    }
+    function toggleMenu() {
+        const open = menuPanel.classList.toggle('open');
+        menuBackdrop.classList.toggle('open', open);
+    }
+    function closeMenu() {
+        menuPanel.classList.remove('open');
+        menuBackdrop.classList.remove('open');
+    }
+
+    async function newGame() {
+        closeMenu();
+        const ok = await showModal('Новая раскладка', 'Текущий прогресс будет потерян, будет сгенерирован новый сид. Продолжить?', [
+            { label: 'Продолжить', value: true },
+            { label: 'Отмена', value: false, blue: true }
+        ]);
+        if (!ok) return;
+        seedInput.value = '';
+        initGame();
+    }
+
+    function applySeed() { initGame(); saveSettings(); }
+    function reloadGame() { location.reload(); }
+    seedInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); applySeed(); }
+    });
+    document.addEventListener('keydown', e => {
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === 'KeyR') {
+            e.preventDefault();
+            reloadGame();
+        }
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === 'KeyZ') {
+            e.preventDefault();
+            undoMove();
+        }
+    });
+
+    function applyTileColor() {
+        const color = tileColorSelect.value || 'ivory';
+        for (const t of tiles) {
+            TILE_COLORS.forEach(c => t.classList.remove('theme-' + c));
+            if (color !== 'ivory') t.classList.add('theme-' + color);
+            // Для тёмной темы меняем цвет символов на белый
+            if (color === 'asphalt') {
+                t.style.color = '#ffffff';
+            } else {
+                // Восстанавливаем цвет из пресета
+                const preset = TILE_PRESETS[presetSelect.value];
+                const symIdx = +t.dataset.symbolIndex;
+                t.style.color = preset.colors[symIdx] || '';
+            }
+        }
+    }
+
+    function applyShape() {
+        const shape = shapeSelect.value || 'standard';
+        for (const t of tiles) {
+            TILE_SHAPES.forEach(s => t.classList.remove('shape-' + s));
+            if (shape !== 'standard') t.classList.add('shape-' + shape);
+        }
+    }
+
+    function updateSeedBar() {
+        const el = document.getElementById('seed-bar');
+        if (!el) return;
+        const layoutName = LEVEL_NAMES[layoutSelect.value] || 'Случайная';
+        const preset = TILE_PRESETS[presetSelect.value];
+        const presetName = preset ? preset.name : '—';
+        const sizeName = (SIZE_PRESETS[sizeSelect.value] || SIZE_PRESETS.standard).name;
+        el.textContent = 'Сид: ' + (currentSeed || '—') +
+            '  ·  ' + layoutName +
+            '  ·  ' + sizeName +
+            '  ·  ' + presetName +
+            '  ·  костяшек: ' + tiles.length;
+    }
+
+    function updateHudPosition() {
+        const hud = document.getElementById('hud');
+        const pos = menuPosition.value, mobile = window.innerWidth < 768;
+        if (pos === 'top' && !mobile) {
+            hud.style.top = (menuPanel.offsetHeight + 8) + 'px';
+            hud.style.bottom = 'auto';
+        } else {
+            hud.style.top = 'auto';
+            hud.style.bottom = '10px';
+        }
+    }
+
+    function updateLayout() {
+        applyMenuPlacement();
+        updateHudPosition();
+        const mode = scaleMode.value;
+        const aw = gameArea.clientWidth, ah = gameArea.clientHeight;
+        let scale;
+        if (mode === 'fit') {
+            scale = Math.min(aw / BOARD_W, ah / BOARD_H);
+        } else if (mode === 'center') {
+            scale = 1;
+            if (BOARD_W > aw || BOARD_H > ah) scale = Math.min(aw / BOARD_W, ah / BOARD_H);
+        } else {
+            scale = parseFloat(mode);
+        }
+        curScale = scale;
+        applyTransform();
+    }
+
+    function applyTransform() {
+        const aw = gameArea.clientWidth, ah = gameArea.clientHeight;
+        const pos = menuPosition.value, mobile = window.innerWidth < 768;
+        const offsetTop = (pos === 'top' && !mobile) ? menuPanel.offsetHeight : 0;
+        const w = BOARD_W * curScale, h = BOARD_H * curScale;
+        const availH = ah - offsetTop;
+        const baseX = (aw - w) / 2;
+        const baseY = offsetTop + (availH - h) / 2;
+
+        let minX, maxX, minY, maxY;
+        if (w <= aw) { minX = 0; maxX = 0; }
+        else { minX = aw - w - baseX; maxX = -baseX; }
+
+        if (h <= availH) { minY = 0; maxY = 0; }
+        else { minY = ah - h - baseY; maxY = offsetTop - baseY; }
+
+        panX = Math.min(maxX, Math.max(minX, panX));
+        panY = Math.min(maxY, Math.max(minY, panY));
+        boardContainer.style.transform = 'translate(' + (baseX + panX).toFixed(1) + 'px, ' + (baseY + panY).toFixed(1) + 'px) scale(' + curScale + ')';
+    }
+
+    gameArea.addEventListener('pointerdown', e => {
+        dragStart = { x: e.clientX, y: e.clientY };
+        startPan = { x: panX, y: panY };
+        panning = false;
+    });
+    gameArea.addEventListener('pointermove', e => {
+        if (!dragStart) return;
+        const dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
+        if (!panning && Math.hypot(dx, dy) > 6) {
+            panning = true;
+            gameArea.classList.add('panning');
+            boardContainer.classList.add('no-anim');
+            try { gameArea.setPointerCapture(e.pointerId); } catch(err) {}
+        }
+        if (panning) {
+            panX = startPan.x + dx;
+            panY = startPan.y + dy;
+            applyTransform();
+        }
+    });
+    function endPan() {
+        if (panning) { justPanned = true; setTimeout(() => justPanned = false, 300); }
+        dragStart = null; panning = false;
+        gameArea.classList.remove('panning');
+        boardContainer.classList.remove('no-anim');
+    }
+    gameArea.addEventListener('pointerup', endPan);
+    gameArea.addEventListener('pointercancel', endPan);
+
+    function mulberry32(a) { return function() { var t = a += 0x6D2B79F5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+    function buildRect(layout, gx, gy, cols, rows, z) {
+        // gx, gy - координаты в костях (сетка), не в пикселях
+        for (let r = 0; r < rows; r++)
+            for (let c = 0; c < cols; c++)
+                layout.push({ x: (gx + c) * TILE_W, y: (gy + r) * TILE_H, z });
+    }
+    function buildBuilding(layout, gx, gy, cols, rows, layers) {
+        for (let z = 0; z < layers; z++) buildRect(layout, gx, gy, cols, rows, z);
+    }
+    function layoutPyramid(nx, ny) {
+        const l = [];
+        // nx, ny - размеры поля в костях (например, 10 для стандарта)
+        // Создаём пирамиду, масштабированную под доступное пространство
+
+        const maxW = Math.min(nx - 2, 12);  // Максимальная ширина пирамиды
+        const maxH = Math.min(ny - 2, 8);   // Максимальная глубина
+
+        if (maxW < 4 || maxH < 3) {
+            // Слишком маленькое поле - простая раскладка
+            buildRect(l, 1, 1, Math.max(2, nx - 2), Math.max(2, ny - 2), 0);
+            return l;
+        }
+
+        const startX = Math.max(1, Math.floor((nx - maxW) / 2));
+        const startY = Math.max(1, Math.floor((ny - maxH) / 2));
+
+        // Основание пирамиды
+        buildRect(l, startX, startY, maxW, maxH, 0);
+
+        // Второй этаж (75%)
+        const w2 = Math.max(3, Math.floor(maxW * 0.75));
+        const h2 = Math.max(2, Math.floor(maxH * 0.7));
+        const x2 = startX + Math.floor((maxW - w2) / 2);
+        const y2 = startY + Math.floor((maxH - h2) / 2);
+        buildRect(l, x2, y2, w2, h2, 1);
+
+        // Третий этаж (50%)
+        const w3 = Math.max(2, Math.floor(maxW * 0.5));
+        const h3 = Math.max(1, Math.floor(maxH * 0.5));
+        const x3 = startX + Math.floor((maxW - w3) / 2);
+        const y3 = startY + Math.floor((maxH - h3) / 2);
+        buildRect(l, x3, y3, w3, h3, 2);
+
+        // Верхушка (25%)
+        const w4 = Math.max(1, Math.floor(maxW * 0.25));
+        const h4 = Math.max(1, Math.floor(maxH * 0.3));
+        const x4 = startX + Math.floor((maxW - w4) / 2);
+        const y4 = startY + Math.floor((maxH - h4) / 2);
+        buildRect(l, x4, y4, w4, h4, 3);
+
+        return l;
+    }
+    function layoutSnake() {
+        const l = [];
+        buildRect(l, 75, 60, 13, 2, 0);
+        buildRect(l, 75, 180, 13, 2, 0);
+        buildRect(l, 75, 300, 13, 2, 0);
+        l.push({ x: 725, y: 120, z: 0 }, { x: 725, y: 180, z: 0 });
+        l.push({ x: 25, y: 240, z: 0 }, { x: 25, y: 300, z: 0 });
+        return l;
+    }
+    function layoutCity(nx, ny, random) {
+        const l = [];
+        // nx, ny - размеры поля в костях.
+        // Отдельные здания с просветами: ширина 2-4 кости, глубина 3-5,
+        // высота 1-5 слоёв, отступ между зданиями 1-3 кости по обеим осям.
+        const randInt = (min, max) => min + Math.floor(random() * (max - min + 1));
+        let y = 0;
+        while (y + 3 <= ny) {
+            const row = [];
+            let maxDepth = 0;
+            let x = 0;
+            while (x + 2 <= nx) {
+                const w = Math.min(randInt(2, 4), nx - x);
+                const d = Math.min(randInt(3, 5), ny - y);
+                row.push({ x, y, w, d, h: randInt(1, 5) });
+                maxDepth = Math.max(maxDepth, d);
+                x += w + randInt(1, 3);
+            }
+            for (const b of row) buildBuilding(l, b.x, b.y, b.w, b.d, b.h);
+            y += maxDepth + randInt(1, 3);
+        }
+        if (l.length === 0) buildRect(l, 0, 0, Math.min(2, nx), Math.min(3, ny), 0);
+        if (l.length % 2 !== 0) l.pop();
+        return l;
+    }
+
+    function generateRandomLayout(random, W, H) {
+        // W и H теперь в костях (например, 10x10 для стандарта)
+        const cols = W;
+        const rows = H;
+        const maxCells = cols * rows;
+        const minFill = Math.max(4, Math.floor(maxCells * 0.15));
+        const maxFill = Math.floor(maxCells * 0.85);
+
+        for (let attempt = 0; attempt < 40; attempt++) {
+            const layers = Math.floor(random() * 3) + 2;
+            const occ = new Set();
+            const layout = [];
+            const cells = [];
+
+            for (let gy = 0; gy < rows; gy++)
+                for (let gx = 0; gx < cols; gx++) cells.push([gx, gy]);
+
+            // Перемешиваем
+            for (let i = cells.length - 1; i > 0; i--) {
+                const j = Math.floor(random() * (i + 1));
+                [cells[i], cells[j]] = [cells[j], cells[i]];
+            }
+
+            // Целевая заполненность: 15-85%
+            const target0 = Math.max(minFill, Math.min(maxFill, Math.floor(maxCells * (0.15 + random() * 0.7))));
+            let placed0 = 0;
+
+            for (const [gx, gy] of cells) {
+                if (placed0 >= target0) break;
+                const bw = Math.floor(random() * 4) + 1;
+                const bh = Math.floor(random() * 3) + 1;
+                let ok = true; 
+                const block = [];
+                for (let r = 0; r < bh && ok; r++) {
+                    for (let c = 0; c < bw && ok; c++) {
+                        if (gx + c >= cols || gy + r >= rows) { ok = false; break; }
+                        if (occ.has((gx + c) + ',' + (gy + r) + ',0')) { ok = false; break; }
+                        block.push([gx + c, gy + r]);
+                    }
+                }
+                if (!ok) continue;
+                for (const [X, Y] of block) {
+                    occ.add(X + ',' + Y + ',0');
+                    layout.push({ x: 10 + X * TILE_W, y: 10 + Y * TILE_H, z: 0 });
+                    placed0++;
+                }
+            }
+
+            // Верхние слои
+            for (let z = 1; z < layers; z++) {
+                const spots = [];
+                for (let gy = 0; gy < rows; gy++)
+                    for (let gx = 0; gx < cols; gx++)
+                        if (occ.has(gx + ',' + gy + ',' + (z - 1)) && !occ.has(gx + ',' + gy + ',' + z)) 
+                            spots.push([gx, gy]);
+
+                for (let i = spots.length - 1; i > 0; i--) {
+                    const j = Math.floor(random() * (i + 1));
+                    [spots[i], spots[j]] = [spots[j], spots[i]];
+                }
+
+                const take = Math.floor(spots.length * (0.4 + random() * 0.35));
+                let placed = 0;
+                for (const [gx, gy] of spots) {
+                    if (placed >= take) break;
+                    if (occ.has(gx + ',' + gy + ',' + z)) continue;
+                    occ.add(gx + ',' + gy + ',' + z);
+                    layout.push({ x: 10 + gx * TILE_W, y: 10 + gy * TILE_H, z });
+                    placed++;
+                }
+            }
+
+            if (layout.length % 2 !== 0) layout.pop();
+            if (layout.length >= 4) return layout;
+        }
+
+        // Fallback: простая раскладка
+        const l = [];
+        const cx = Math.floor(cols / 2), cy = Math.floor(rows / 2);
+        buildRect(l, Math.max(1, cx - 2), Math.max(1, cy - 1), 4, 2, 0);
+        buildRect(l, cx - 1, cy, 2, 1, 1);
+        return l;
+    }
+
+    function getLayout(type, random, W, H, nx, ny) {
+        // Для случайной раскладки W и H - это размеры в костях
+        if (type === 'random') return generateRandomLayout(random, nx, ny);
+
+        // Для пирамиды и города масштабируем под размер поля
+        const base = type === 'pyramid' ? layoutPyramid(nx, ny) : layoutCity(nx, ny, random);
+        const l = [];
+
+        // Город сам заполняет всё поле просветами, поэтому модульное
+        // повторение нужно только пирамиде (иначе модули накладывались)
+        const modulesX = type === 'city' ? 1 : Math.max(1, Math.floor(nx / 10));
+        const modulesY = type === 'city' ? 1 : Math.max(1, Math.floor(ny / 10));
+
+        for (let my = 0; my < modulesY; my++) {
+            for (let mx = 0; mx < modulesX; mx++) {
+                for (const p of base) {
+                    l.push({ 
+                        x: p.x + mx * MODULE_STEP_X, 
+                        y: p.y + my * MODULE_STEP_Y, 
+                        z: p.z 
+                    });
+                }
+            }
+        }
+        return l;
+    }
+
+    // === ЧЕСТНЫЙ ОБРАТНЫЙ СОЛВЕР (для всех раскладок) ===
+    function generateSolvableSymbols(layout, preset, random) {
+        const n = layout.length;
+        const symbols = new Array(n).fill(-1);
+        const present = new Array(n).fill(true);
+        const free = new Array(n).fill(false);
+
+        function computeFree(i) {
+            const t = layout[i];
+            for (let j = 0; j < n; j++) {
+                if (j === i || !present[j]) continue;
+                const o = layout[j];
+                if (o.z > t.z &&
+                    Math.abs(o.x - t.x) < TILE_W - COVER_TOL &&
+                    Math.abs(o.y - t.y) < TILE_H - COVER_TOL) { free[i] = false; return; }
+            }
+            let bl = false, br = false;
+            for (let j = 0; j < n; j++) {
+                if (j === i || !present[j]) continue;
+                const o = layout[j];
+                if (o.z === t.z && Math.abs(o.y - t.y) < 10) {
+                    if (o.x === t.x - TILE_W) bl = true;
+                    else if (o.x === t.x + TILE_W) br = true;
+                }
+            }
+            free[i] = !(bl && br);
+        }
+
+        for (let i = 0; i < n; i++) computeFree(i);
+
+        let freeList = [];
+
+        while (true) {
+            if (!present.some(Boolean)) return symbols;
+            freeList.length = 0;
+            for (let i = 0; i < n; i++) if (present[i] && free[i]) freeList.push(i);
+            // Критический фикс: если осталось ровно 2 кости — они всегда должны быть парой,
+            // иначе при вертикальном наложении игра становится невыигрываемой.
+            if (freeList.length === 0 && present.filter(Boolean).length === 2) {
+                const rem = [];
+                for (let i = 0; i < n; i++) if (present[i]) rem.push(i);
+                symbols[rem[0]] = 0;
+                symbols[rem[1]] = 0;
+                return symbols;
+            }
+            if (freeList.length < 2) return null;
+            const aIdx = Math.floor(random() * freeList.length);
+            const a = freeList[aIdx];
+            let bIdx;
+            do { bIdx = Math.floor(random() * freeList.length); } while (bIdx === aIdx);
+            const b = freeList[bIdx];
+            const s = Math.floor(random() * preset.symbols.length);
+            symbols[a] = s;
+            symbols[b] = s;
+            present[a] = false;
+            present[b] = false;
+            for (const rm of [a, b]) {
+                const t = layout[rm];
+                for (let i = 0; i < n; i++) {
+                    if (!present[i]) continue;
+                    const o = layout[i];
+                    if (Math.abs(o.x - t.x) < TILE_W + 2 && Math.abs(o.y - t.y) < TILE_H + 2) computeFree(i);
+                }
+            }
+        }
+    }
+
+    // === Z-INDEX: диагональ слева направо, сверху вниз ===
+    // Кость правее и ниже отрисовывается позже и ложится поверх соседа слева/сверху.
+    // Слой всегда главнее координат: верхние кости никогда не перекрываются нижними.
+    function tileZIndex(x, y, z) {
+        return (z + 1) * 100000 + (x + y);
+    }
+
+    function makeTile(pos, symIndex) {
+        const face = document.createElement('div');
+        face.className = 'tile';
+        const preset = TILE_PRESETS[presetSelect.value];
+        face.textContent = preset.symbols[symIndex];
+        if (preset.colors[symIndex]) face.style.color = preset.colors[symIndex];
+        face.style.width = TILE_W + 'px'; face.style.height = TILE_H + 'px';
+        face.style.fontSize = '24px';
+        face.style.left = (pos.x - pos.z * STACK_DX) + 'px';
+        face.style.top = (pos.y - pos.z * STACK_DY) + 'px';
+        face.style.zIndex = tileZIndex(pos.x, pos.y, pos.z);
+        const curShape = shapeSelect ? shapeSelect.value : 'standard';
+        if (curShape && curShape !== 'standard') face.classList.add('shape-' + curShape);
+        const curColor = tileColorSelect ? tileColorSelect.value : 'ivory';
+        if (curColor && curColor !== 'ivory') {
+            face.classList.add('theme-' + curColor);
+            if (curColor === 'asphalt') face.style.color = '#ffffff';
+        }
+        face.dataset.x = pos.x; face.dataset.y = pos.y; face.dataset.z = pos.z;
+        face.dataset.symbolIndex = symIndex;
+        face.addEventListener('click', () => handleTileClick(face));
+        board.appendChild(face);
+        tiles.push(face);
+        return face;
+    }
+
+    // === ПРОСТРАНСТВЕННЫЙ ИНДЕКС (производительность) ===
+    function rebuildGrid() {
+        grid = new Map();
+        for (const t of tiles) {
+            const gx = Math.round(+t.dataset.x / TILE_W);
+            const gy = Math.round(+t.dataset.y / TILE_H);
+            const key = gx + ',' + gy;
+            let cell = grid.get(key);
+            if (!cell) { cell = []; grid.set(key, cell); }
+            cell.push(t);
+        }
+    }
+    function getCell(gx, gy) { return grid.get(gx + ',' + gy) || EMPTY_CELLS; }
+
+    function isFree(tile) {
+        const x = +tile.dataset.x, y = +tile.dataset.y, z = +tile.dataset.z;
+        const gx = Math.round(x / TILE_W), gy = Math.round(y / TILE_H);
+        // Проверка накрытия сверху — только 9 соседних ячеек
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                for (const o of getCell(gx + dx, gy + dy)) {
+                    if (o === tile) continue;
+                    if (+o.dataset.z > z &&
+                        Math.abs(+o.dataset.x - x) < TILE_W - COVER_TOL &&
+                        Math.abs(+o.dataset.y - y) < TILE_H - COVER_TOL) return false;
+                }
+            }
+        }
+        // Блокировка с боков — соседние ячейки по X
+        let bl = false, br = false;
+        for (const o of getCell(gx - 1, gy)) {
+            if (o === tile) continue;
+            if (+o.dataset.z === z && Math.abs(+o.dataset.y - y) < 10 && +o.dataset.x === x - TILE_W) bl = true;
+        }
+        for (const o of getCell(gx, gy)) {
+            if (o === tile) continue;
+            if (+o.dataset.z === z && Math.abs(+o.dataset.y - y) < 10 && +o.dataset.x === x + TILE_W) br = true;
+        }
+        for (const o of getCell(gx + 1, gy)) {
+            if (o === tile) continue;
+            if (+o.dataset.z === z && Math.abs(+o.dataset.y - y) < 10 && +o.dataset.x === x + TILE_W) br = true;
+        }
+        return !(bl && br);
+    }
+
+    function updateBlockedStates() {
+        for (const t of tiles) {
+            if (isFree(t)) { t.classList.remove('blocked'); t.classList.add('free'); }
+            else { t.classList.add('blocked'); t.classList.remove('free'); }
+        }
+    }
+
+    function hasMoves() {
+        const counts = new Map();
+        for (const t of tiles) {
+            if (!t.classList.contains('free')) continue;
+            const s = t.dataset.symbolIndex;
+            const c = counts.get(s) || 0;
+            if (c >= 1) return true;
+            counts.set(s, c + 1);
+        }
+        return false;
+    }
+
+    // === СОХРАНЕНИЕ И ВОССТАНОВЛЕНИЕ ПРОГРЕССА ===
+    function saveProgress() {
+        if (won || tiles.length === 0) return;
+        try {
+            localStorage.setItem(SAVE_KEY, JSON.stringify({
+                seed: currentSeed,
+                layout: layoutSelect.value,
+                size: sizeSelect.value,
+                preset: presetSelect.value,
+                boardW: BOARD_W, boardH: BOARD_H,
+                moves: moves, shufflesUsed: shufflesUsed, elapsed: elapsed,
+                tiles: tiles.map(t => ({ x: +t.dataset.x, y: +t.dataset.y, z: +t.dataset.z, s: +t.dataset.symbolIndex })),
+                history: history
+            }));
+        } catch (e) {}
+    }
+
+    function loadProgress() {
+        let p = null;
+        try { p = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
+        if (!p || !p.tiles || !p.tiles.length) return false;
+        layoutSelect.value = p.layout || 'pyramid';
+        presetSelect.value = p.preset || 'classic';
+        sizeSelect.value = p.size || 'standard';
+        currentSeed = p.seed || '';
+        seedInput.value = currentSeed;
+        BOARD_W = p.boardW || 800; BOARD_H = p.boardH || 500;
+        boardContainer.style.width = BOARD_W + 'px';
+        boardContainer.style.height = BOARD_H + 'px';
+        board.innerHTML = ''; tiles = []; selectedTile = null;
+        for (const t of p.tiles) makeTile(t, t.s);
+        history = Array.isArray(p.history) ? p.history : [];
+        moves = p.moves || 0;
+        shufflesUsed = p.shufflesUsed || 0;
+        elapsed = p.elapsed || 0;
+        won = false;
+        afterChange();
+        applyShape();
+        applyTileColor();
+        updateSeedBar();
+        updateLayout();
+        return true;
+    }
+
+    function clearProgress() {
+        try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    }
+
+    function updateHud() {
+        const m = Math.floor(elapsed / 60), s = elapsed % 60;
+        document.getElementById('hud-time').textContent = m + ':' + String(s).padStart(2, '0');
+        document.getElementById('hud-moves').textContent = moves;
+        document.getElementById('hud-pairs').textContent = Math.floor(tiles.length / 2);
+        document.getElementById('hud-shuffles').textContent = Math.max(0, SHUFFLE_LIMIT - shufflesUsed);
+        const undoBtn = document.getElementById('undoBtn');
+        if (undoBtn) undoBtn.disabled = history.length === 0;
+        const sh = document.getElementById('shuffleBtn');
+        if (sh) sh.textContent = 'Перемешать (' + Math.max(0, SHUFFLE_LIMIT - shufflesUsed) + ')';
+    }
+
+    function afterChange() {
+        rebuildGrid();
+        updateBlockedStates();
+        updateHud();
+        saveProgress();
+    }
+
+    function initGame() {
+        board.innerHTML = ''; tiles = []; selectedTile = null; grid = new Map();
+        history = []; moves = 0; shufflesUsed = 0; elapsed = 0; won = false;
+        let seed = seedInput.value.trim();
+        if (seed === '') { seed = String(Math.floor(Math.random() * 1000000)); seedInput.value = seed; }
+        currentSeed = seed;
+        let hash = 0;
+        for (let i = 0; i < seed.length; i++) hash = seed.charCodeAt(i) + ((hash << 5) - hash);
+        const random = mulberry32(hash);
+
+        const sp = SIZE_PRESETS[sizeSelect.value] || SIZE_PRESETS.standard;
+        const nx = sp.nx, ny = sp.ny;
+        BOARD_W = nx * 80; BOARD_H = ny * 80;
+        boardContainer.style.width = BOARD_W + 'px';
+        boardContainer.style.height = BOARD_H + 'px';
+
+        const layout = getLayout(layoutSelect.value, random, BOARD_W, BOARD_H, nx, ny);
+        const preset = TILE_PRESETS[presetSelect.value];
+
+        let gameSymbols = null;
+        for (let attempt = 0; attempt < 50 && !gameSymbols; attempt++) {
+            gameSymbols = generateSolvableSymbols(layout, preset, random);
+        }
+        for (let attempt = 0; attempt < 50 && !gameSymbols; attempt++) {
+            gameSymbols = generateSolvableSymbols(layout, preset, mulberry32(Math.floor(Math.random() * 1e9)));
+        }
+        if (!gameSymbols) {
+            gameSymbols = [];
+            for (let i = 0; i < layout.length / 2; i++) {
+                const s = Math.floor(random() * preset.symbols.length);
+                gameSymbols.push(s, s);
+            }
+            for (let i = gameSymbols.length - 1; i > 0; i--) {
+                const j = Math.floor(random() * (i + 1));
+                [gameSymbols[i], gameSymbols[j]] = [gameSymbols[j], gameSymbols[i]];
+            }
+        }
+
+        layout.forEach((pos, index) => makeTile(pos, gameSymbols[index]));
+        afterChange();
+        applyShape();
+        applyTileColor();
+        updateSeedBar();
+        updateLayout();
+    }
+
+    // === ОТМЕНА ХОДА ===
+    function undoMove() {
+        if (history.length === 0 || won) return;
+        const h = history.pop();
+        makeTile({ x: h.a.x, y: h.a.y, z: h.a.z }, h.a.s);
+        makeTile({ x: h.b.x, y: h.b.y, z: h.b.z }, h.b.s);
+        moves = Math.max(0, moves - 1);
+        selectedTile = null;
+        afterChange();
+    }
+
+    // === ПЕРЕМЕШИВАНИЕ ===
+    function applySymbols(syms) {
+        tiles.forEach((t, i) => {
+            const s = syms[i];
+            t.dataset.symbolIndex = s;
+            const preset = TILE_PRESETS[presetSelect.value];
+            t.textContent = preset.symbols[s];
+            t.style.color = preset.colors[s] || '';
+        });
+    }
+
+    function reshuffle() {
+        if (tiles.length === 0) return;
+        const layout = tiles.map(t => ({ x: +t.dataset.x, y: +t.dataset.y, z: +t.dataset.z }));
+        const preset = TILE_PRESETS[presetSelect.value];
+        let applied = false;
+        for (let attempt = 0; attempt < 40 && !applied; attempt++) {
+            const syms = generateSolvableSymbols(layout, preset, mulberry32(Math.floor(Math.random() * 1e9)));
+            if (!syms) continue;
+            applySymbols(syms);
+            updateBlockedStates();
+            if (hasMoves()) applied = true;
+        }
+        // Если солвер не смог (например, осталось 2 наложенные кости),
+        // принудительно назначаем всем один символ — пара гарантированно найдётся.
+        if (!applied) {
+            const one = new Array(tiles.length).fill(0);
+            applySymbols(one);
+            updateBlockedStates();
+            applied = true;
+        }
+        shufflesUsed++;
+        history = [];
+        afterChange();
+        if (!hasMoves()) handleNoMoves();
+    }
+
+    async function manualShuffle() {
+        if (tiles.length === 0 || won) return;
+        if (shufflesUsed >= SHUFFLE_LIMIT) {
+            await showModal('Перемешивания закончились', 'Лимит перемешиваний (' + SHUFFLE_LIMIT + ') на эту партию исчерпан.', [
+                { label: 'Понятно', value: true, blue: true }
+            ]);
+            return;
+        }
+        reshuffle();
+    }
+
+    async function handleNoMoves() {
+        if (tiles.length === 0 || won) return;
+        if (shufflesUsed < SHUFFLE_LIMIT) {
+            const ok = await showModal('Ходов больше нет', 'Свободных пар не осталось. Перемешать оставшиеся костяшки? Перемешиваний осталось: ' + (SHUFFLE_LIMIT - shufflesUsed) + '. Также можно отменить последний ход.', [
+                { label: 'Перемешать', value: true },
+                { label: 'Закрыть', value: false, blue: true }
+            ]);
+            if (ok) {
+                reshuffle();
+                // Если после перемешивания ходов всё ещё нет, но костей мало —
+                // принудительно завершаем партию победой (иначе тупик).
+                if (!hasMoves() && tiles.length <= 4) {
+                    tiles.slice().forEach(t => board.removeChild(t));
+                    tiles = [];
+                    showWin();
+                    return;
+                }
+            }
+        } else {
+            const ok = await showModal('Ходов больше нет', 'Перемешивания закончились, и свободных пар не осталось. Начать новую раскладку?', [
+                { label: 'Новая игра', value: true },
+                { label: 'Закрыть', value: false, blue: true }
+            ]);
+            if (ok) { seedInput.value = ''; initGame(); }
+        }
+    }
+
+    async function showWin() {
+        won = true;
+        clearProgress();
+        const m = Math.floor(elapsed / 60), s = elapsed % 60;
+        await showModal('Победа!', 'Все пары убраны за ' + moves + ' ходов. Время: ' + m + ':' + String(s).padStart(2, '0') + '. Перемешиваний: ' + shufflesUsed + '.', [
+            { label: 'Новая игра', value: true }
+        ]);
+        seedInput.value = '';
+        initGame();
+    }
+
+    function handleTileClick(tile) {
+        if (justPanned) return;
+        if (tile.classList.contains('blocked')) return;
+        if (selectedTile === tile) { tile.classList.remove('selected'); selectedTile = null; return; }
+        if (selectedTile === null) { selectedTile = tile; tile.classList.add('selected'); }
+        else {
+            if (selectedTile.dataset.symbolIndex === tile.dataset.symbolIndex) {
+                removePair(selectedTile, tile);
+                selectedTile = null;
+            } else {
+                selectedTile.classList.remove('selected');
+                selectedTile = tile;
+                tile.classList.add('selected');
+            }
+        }
+    }
+
+    function removePair(a, b) {
+        history.push({
+            a: { x: +a.dataset.x, y: +a.dataset.y, z: +a.dataset.z, s: +a.dataset.symbolIndex },
+            b: { x: +b.dataset.x, y: +b.dataset.y, z: +b.dataset.z, s: +b.dataset.symbolIndex }
+        });
+        board.removeChild(a);
+        board.removeChild(b);
+        tiles = tiles.filter(t => t !== a && t !== b);
+        moves++;
+        afterChange();
+        if (tiles.length === 0) { showWin(); return; }
+        if (!hasMoves()) handleNoMoves();
+    }
+
+    // === ТАЙМЕР ===
+    setInterval(() => {
+        if (document.hidden || won || tiles.length === 0) return;
+        elapsed++;
+        updateHud();
+        if (elapsed % 10 === 0) saveProgress();
+    }, 1000);
+    window.addEventListener('beforeunload', saveProgress);
+
+    restoreSettings();
+    analyzeDevice();
+    updateLayout();
+    if (!loadProgress()) initGame();
+    window.addEventListener('resize', updateLayout);
+    window.addEventListener('orientationchange', () => setTimeout(updateLayout, 150));
+    window.addEventListener('load', updateLayout);
+</script>
+
+</body>
+</html>
